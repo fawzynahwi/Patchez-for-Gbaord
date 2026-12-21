@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.2.0** (`main`) · **1 patch** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.3.0** (`main`) · **2 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -9,5 +9,6 @@
 | Patch | Details |
 |---|---|
 | **Custom key sounds** | Lets you pick your own keypress sounds. |
+| **Mechanical keys** | Raised keycaps with a press effect, red accent keys and a glow. |
 
 ---

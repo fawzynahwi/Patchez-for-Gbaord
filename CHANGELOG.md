@@ -1,3 +1,10 @@
+## [1.3.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.2.0...v1.3.0) (2026-12-21)
+
+### ✨ New Features
+
+* mechanical keys 3 ([7bf7c98](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/7bf7c98d289997d90da28bb67e702f184c52c6a4))
+* mechanical keys2 ([99685d7](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/99685d72306cfcb01504af4317c784f050481bd5))
+
 ## [1.2.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.1.0...v1.2.0) (2026-12-21)
 
 ### ✨ New Features
@@ -15,4 +22,3 @@
 ### ✨ New Features
 
 * custom key sounds ([d853e46](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/d853e46ea2425d5be8f7d84a8cd6b87f4ad56f8f))
-
