@@ -1,7 +1,9 @@
 package app.template.extension;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -10,6 +12,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public class SoundPickerActivity extends Activity {
     @Override
@@ -20,15 +24,16 @@ public class SoundPickerActivity extends Activity {
         layout.setFitsSystemWindows(true);
         for (int i = 0; i < KeySounds.NAMES.length; i++) {
             final int slot = i;
-            add(layout, "Choose " + KeySounds.NAMES[i] + " sound", () -> {
+            add(layout, "Choose " + KeySounds.NAMES[i] + " sounds", () -> {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("audio/*");
+                        .setType("audio/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 startActivityForResult(intent, slot);
             });
         }
         add(layout, "Reset picked sounds", () -> {
-            for (String name : KeySounds.NAMES) KeySounds.picked(this, name).delete();
+            for (String name : KeySounds.NAMES) clear(KeySounds.folder(this, name));
             toast("Reset");
         });
         setContentView(layout);
@@ -45,17 +50,39 @@ public class SoundPickerActivity extends Activity {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
+    private void clear(File folder) {
+        File[] files = folder.listFiles();
+        if (files != null) for (File file : files) file.delete();
+    }
+
     @Override
     protected void onActivityResult(int slot, int result, Intent data) {
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
-        File target = KeySounds.picked(this, KeySounds.NAMES[slot]);
-        try (InputStream in = getContentResolver().openInputStream(data.getData());
-             OutputStream out = new FileOutputStream(target)) {
-            byte[] buffer = new byte[8192];
-            for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
-            toast("Saved");
-        } catch (Exception e) {
-            toast("Couldn't read that file");
+        if (result != RESULT_OK || data == null) return;
+        List<Uri> uris = new ArrayList<>();
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
         }
+        if (uris.isEmpty()) return;
+
+        File folder = KeySounds.folder(this, KeySounds.NAMES[slot]);
+        folder.mkdirs();
+        clear(folder);
+        long stamp = System.currentTimeMillis();
+        int saved = 0;
+        for (Uri uri : uris) {
+            File target = new File(folder, stamp + "_" + saved);
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[8192];
+                for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                saved++;
+            } catch (Exception e) {
+                target.delete();
+            }
+        }
+        toast("Saved " + saved + " of " + uris.size());
     }
 }

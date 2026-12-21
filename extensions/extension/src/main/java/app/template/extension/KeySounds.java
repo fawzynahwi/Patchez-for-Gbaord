@@ -6,8 +6,13 @@ import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.SoundPool;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 
 @SuppressWarnings("unused")
 public final class KeySounds {
@@ -31,18 +36,37 @@ public final class KeySounds {
         if (!custom(effect, volume < 0 ? 1f : volume)) audio.playSoundEffect(effect, volume);
     }
 
-    static File picked(Context context, String name) {
-        return new File(context.createDeviceProtectedStorageContext().getFilesDir(), "keysound_" + name);
+    // Accepted file name prefixes for each slot in NAMES
+    private static final String[][] PREFIXES = {
+            {"click", "letter"}, {"space"}, {"delete", "back"}, {"enter"}};
+    private static final Random RANDOM = new Random();
+    private static int lastId;
+
+    static File folder(Context context, String name) {
+        return new File(context.createDeviceProtectedStorageContext().getFilesDir(), "keysounds/" + name);
     }
 
-    private static File find(Context context, String name) {
-        File file = picked(context, name);
-        if (file.isFile()) return file;
-        // Manual fallback: Android/data/<gboard>/files/<name>.ogg
+    /** Picked files first, otherwise files copied by hand into Android/data/<gboard>/files. */
+    private static List<File> find(Context context, int slot) {
+        List<File> found = new ArrayList<>();
+        File[] files = folder(context, NAMES[slot]).listFiles();
+        if (files != null) Collections.addAll(found, files);
+        if (!found.isEmpty()) return found;
+
         File dir = context.getExternalFilesDir(null);
-        if (dir == null) return null;
-        file = new File(dir, name + ".ogg");
-        return file.isFile() ? file : null;
+        files = dir == null ? null : dir.listFiles();
+        if (files == null) return found;
+        for (File file : files) {
+            String fileName = file.getName().toLowerCase(Locale.ROOT);
+            if (!fileName.endsWith(".wav") && !fileName.endsWith(".ogg")) continue;
+            for (String prefix : PREFIXES[slot]) {
+                if (fileName.startsWith(prefix)) {
+                    found.add(file);
+                    break;
+                }
+            }
+        }
+        return found;
     }
 
     private static synchronized boolean custom(int effect, float volume) {
@@ -53,21 +77,29 @@ public final class KeySounds {
         try {
             Context context = (Application) Class.forName("android.app.ActivityThread")
                     .getMethod("currentApplication").invoke(null);
-            String name = effect == AudioManager.FX_KEYPRESS_SPACEBAR ? "space"
-                    : effect == AudioManager.FX_KEYPRESS_DELETE ? "delete"
-                    : effect == AudioManager.FX_KEYPRESS_RETURN ? "enter" : "click";
-            File file = find(context, name);
-            if (file == null) file = find(context, "click");
-            if (file == null) return false;
+            int slot = effect == AudioManager.FX_KEYPRESS_SPACEBAR ? 1
+                    : effect == AudioManager.FX_KEYPRESS_DELETE ? 2
+                    : effect == AudioManager.FX_KEYPRESS_RETURN ? 3 : 0;
+            List<File> files = find(context, slot);
+            if (files.isEmpty()) files = find(context, 0);
+            if (files.isEmpty()) return false;
 
-            String key = file.getPath() + file.lastModified();
-            Integer id = IDS.get(key);
-            if (id == null) {
-                id = POOL.load(file.getPath(), 1);
-                IDS.put(key, id);
+            // Load every variation up front so later presses are ready
+            List<Integer> ids = new ArrayList<>();
+            for (File file : files) {
+                String key = file.getPath() + file.lastModified();
+                Integer id = IDS.get(key);
+                if (id == null) {
+                    id = POOL.load(file.getPath(), 1);
+                    IDS.put(key, id);
+                }
+                ids.add(id);
             }
+            // Random, but never the same sound twice in a row
+            if (ids.size() > 1) ids.remove(Integer.valueOf(lastId));
+            lastId = ids.get(RANDOM.nextInt(ids.size()));
             // Returns 0 while still loading; the stock sound plays for that press.
-            return POOL.play(id, volume, volume, 1, 0, 1f) != 0;
+            return POOL.play(lastId, volume, volume, 1, 0, 1f) != 0;
         } catch (Exception e) {
             return false;
         }
