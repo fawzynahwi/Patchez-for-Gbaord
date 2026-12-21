@@ -154,8 +154,14 @@ public final class MechanicalKeys {
             return max;
         }
 
+        /**
+         * Only the main letter or icon moves onto the top face. Symbol hints and the
+         * space bar stay where Gboard puts them.
+         */
         private void place(ViewGroup group, float main) {
-            float lift = -view.getHeight() * 0.07f + (down ? 3 * dp() : 0);
+            boolean space = view.getWidth() > unit * 2.5f && unit > 0;
+            float sink = down ? 3 * dp() : 0;
+            float lift = space ? 0 : -view.getHeight() * 0.06f;
             for (int i = 0; i < group.getChildCount(); i++) {
                 View child = group.getChildAt(i);
                 if (child instanceof ViewGroup) {
@@ -163,8 +169,8 @@ public final class MechanicalKeys {
                     continue;
                 }
                 boolean hint = child instanceof TextView && ((TextView) child).getTextSize() < main * 0.8f;
-                child.setTranslationX(hint ? -5 * dp() : 0);
-                child.setTranslationY(hint ? 4 * dp() + (down ? 3 * dp() : 0) : lift);
+                child.setTranslationX(0);
+                child.setTranslationY(hint ? sink : lift + sink);
                 if (child instanceof TextView) {
                     ((TextView) child).setTextColor(
                             hint ? 0x70FFFFFF : down || shift ? 0xFFFFFFFF : 0xFFAFAFAF);
@@ -239,23 +245,55 @@ public final class MechanicalKeys {
                 paint.setShader(null);
             }
 
-            // Body of the keycap
-            fill(canvas, base, w * 0.23f,
-                    red ? 0xFFA62027 : 0xFF151515, red ? 0xFF8F1C22 : 0xFF0E0E0E);
+            float radius = w * 0.23f;
+            // Soft shadow under the key
+            for (int k = 3; k >= 1; k--) {
+                RectF shadow = new RectF(base);
+                shadow.offset(0, k * d);
+                paint.setColor(0x28000000);
+                canvas.drawRoundRect(shadow, radius, radius, paint);
+            }
+
+            // Body of the keycap: its front wall gets darker towards the bottom
+            fill(canvas, base, radius,
+                    red ? 0xFFB9252D : 0xFF1B1B1B, red ? 0xFF85181E : 0xFF0C0C0C);
+            // Shade the left and right walls so they look rounded
+            paint.setColor(0xFF000000);
+            paint.setShader(new LinearGradient(base.left, 0, base.right, 0,
+                    new int[] {0x60000000, 0x00000000, 0x00000000, 0x60000000},
+                    new float[] {0f, 0.18f, 0.82f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(base, radius, radius, paint);
+            paint.setShader(null);
             if (!red && glow > 0) {
                 paint.setColor(0xFFE0242C);
                 paint.setAlpha((int) (35 * glow));
-                canvas.drawRoundRect(base, w * 0.23f, w * 0.23f, paint);
-                stroke(canvas, base, w * 0.23f, ((int) (150 * glow) << 24) | 0xE0242C);
+                canvas.drawRoundRect(base, radius, radius, paint);
+                stroke(canvas, base, radius, ((int) (150 * glow) << 24) | 0xE0242C);
             }
 
-            // Top face with a light rim
-            float side = w * 0.07f;
+            // Top face, lit from above
+            float side = w * 0.08f;
             RectF top = new RectF(base.left + side, base.top + d,
-                    base.right - side, base.bottom - base.height() * (down ? 0.11f : 0.18f));
-            fill(canvas, top, w * 0.27f,
-                    red ? 0xFFE0333A : 0xFF262626, red ? 0xFFBA252C : 0xFF1A1A1A);
-            stroke(canvas, top, w * 0.27f, red ? 0x70FF8A8E : 0x30FFFFFF);
+                    base.right - side, base.bottom - base.height() * (down ? 0.12f : 0.20f));
+            float round = w * 0.27f;
+            fill(canvas, top, round,
+                    red ? 0xFFEE3A42 : 0xFF323232, red ? 0xFFBE262E : 0xFF1C1C1C);
+            // Slight hollow in the middle, where a finger rests
+            paint.setColor(0xFF000000);
+            paint.setShader(new RadialGradient(top.centerX(), top.centerY(),
+                    Math.max(top.width(), top.height()) * 0.55f,
+                    red ? 0x30600008 : 0x38000000, 0x00000000, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(top, round, round, paint);
+            // Rim: bright along the top edge, fading towards the bottom
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f * d);
+            paint.setShader(new LinearGradient(0, top.top, 0, top.bottom,
+                    new int[] {red ? 0xC0FF9A9E : 0x60FFFFFF, red ? 0x30FF9A9E : 0x10FFFFFF,
+                            red ? 0x80FF7A80 : 0x35FFFFFF},
+                    new float[] {0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(top, round, round, paint);
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
 
             if (shift) {
                 float x = top.right - 7 * d, y = top.top + 7 * d;
