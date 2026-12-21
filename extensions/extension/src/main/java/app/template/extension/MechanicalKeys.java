@@ -2,6 +2,11 @@
 package app.template.extension;
 
 import android.animation.ValueAnimator;
+import android.app.Dialog;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
@@ -15,6 +20,8 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -60,6 +67,23 @@ public final class MechanicalKeys {
         }
     }
 
+    /** The strip with the gesture handle is coloured by the keyboard's window, not by a view. */
+    @SuppressWarnings("deprecation")
+    private static void blackenNavigationBar(Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof InputMethodService) {
+                Dialog dialog = ((InputMethodService) context).getWindow();
+                Window window = dialog == null ? null : dialog.getWindow();
+                if (window == null) return;
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                if (window.getNavigationBarColor() != 0xFF000000) window.setNavigationBarColor(0xFF000000);
+                if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
+                return;
+            }
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+    }
+
     /** Full-width panels beside the keys, including the bar under the keyboard. */
     private static void blackenBars(View v, int width) {
         if (KEYS.containsKey(v)) return;
@@ -78,6 +102,7 @@ public final class MechanicalKeys {
 
     private static void style(View view) {
         blacken(view);
+        blackenNavigationBar(view.getContext());
         View root = view.getRootView();
         blackenBars(root, root.getWidth());
         if (inToolbar(view)) return;
@@ -160,6 +185,39 @@ public final class MechanicalKeys {
         }
     }
 
+    private static final class Preview extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF card;
+        private final String text;
+        private final float size, d;
+
+        Preview(RectF card, String text, float size, float d) {
+            this.card = card;
+            this.text = text;
+            this.size = size;
+            this.d = d;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            paint.setColor(0x50000000);
+            RectF shadow = new RectF(card);
+            shadow.offset(0, 2 * d);
+            canvas.drawRoundRect(shadow, 7 * d, 7 * d, paint);
+            paint.setColor(0xFFEDEDEF);
+            canvas.drawRoundRect(card, 7 * d, 7 * d, paint);
+            paint.setColor(0xFF222326);
+            paint.setTextSize(size);
+            paint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText(text, card.centerX(),
+                    card.centerY() - (paint.ascent() + paint.descent()) / 2, paint);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter filter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     private static final class Cap extends Drawable {
         private final View view;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -176,6 +234,32 @@ public final class MechanicalKeys {
 
         private float dp() {
             return view.getResources().getDisplayMetrics().density;
+        }
+
+        private Drawable preview;
+        private View previewRoot;
+
+        private void showPreview(boolean show) {
+            if (preview != null) {
+                previewRoot.getOverlay().remove(preview);
+                preview = null;
+            }
+            String text = label(view);
+            if (!show || text.length() != 1) return;
+
+            float d = dp();
+            float width = unit > 0 ? unit : view.getWidth();
+            int[] at = new int[2];
+            view.getLocationInWindow(at);
+            float centre = at[0] + view.getWidth() / 2f;
+            float bottom = at[1] + 2 * d;
+            RectF card = new RectF(centre - width * 0.45f, bottom - width * 1.4f,
+                    centre + width * 0.45f, bottom);
+
+            previewRoot = view.getRootView();
+            preview = new Preview(card, text, width * 0.55f, d);
+            preview.setBounds(0, 0, previewRoot.getWidth(), previewRoot.getHeight());
+            previewRoot.getOverlay().add(preview);
         }
 
         /** Redraws the shift dot whenever shift or caps lock changes. */
@@ -241,6 +325,152 @@ public final class MechanicalKeys {
                     continue;
                 }
                 boolean hint = child instanceof TextView && ((TextView) child).getTextSize() < main * 0.8f;
+                child.setTranslationX(0);
+                child.setTranslationY(hint ? sink : lift + sink);
+                if (child instanceof TextView) {
+                    ((TextView) child).setTextColor(
+                            hint ? 0x70FFFFFF : down || shift ? 0xFFFFFFFF : 0xFFAFAFAF);
+                }
+            }
+        }
+
+        void glow() {
+            if (fade != null) fade.cancel();
+            fade = ValueAnimator.ofFloat(1f, 0f).setDuration(450);
+            fade.addUpdateListener(a -> {
+                glow = (float) a.getAnimatedValue();
+                invalidateSelf();
+            });
+            fade.start();
+        }
+
+        @Override
+        public boolean isStateful() {
+            return true;
+        }
+
+        @Override
+        protected boolean onStateChange(int[] states) {
+            boolean pressed = false;
+            for (int state : states) pressed |= state == android.R.attr.state_pressed;
+            if (pressed == down) return false;
+            down = pressed;
+            arrange();
+            if (down) glowNeighbours(view);
+            showPreview(down);
+            invalidateSelf();
+            return true;
+        }
+
+        private void fill(Canvas canvas, RectF rect, float radius, int from, int to) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFF000000);
+            paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, from, to, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(rect, radius, radius, paint);
+            paint.setShader(null);
+        }
+
+        private void stroke(Canvas canvas, RectF rect, float radius, int color) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp());
+            paint.setColor(color);
+            canvas.drawRoundRect(rect, radius, radius, paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            float d = dp();
+            RectF base = new RectF(getBounds());
+            if (unit > 0 && base.width() > unit * 1.15f) {
+                if (label.equals("a")) base.left = base.right - unit;
+                if (label.equals("l")) base.right = base.left + unit;
+            }
+            base.inset(0.7f * d, 3f * d);
+            if (down) base.top += 3 * d;
+            boolean red = shift || enter || down;
+            float w = Math.min(base.width(), base.height());
+
+            // Glow confined to the gap around the pressed key, so it never covers neighbours
+            if (down) {
+                for (int k = 3; k >= 1; k--) {
+                    RectF halo = new RectF(base);
+                    halo.inset(-k * d, -k * d);
+                    paint.setColor(0x45FF2D36);
+                    canvas.drawRoundRect(halo, w * 0.19f + k * d, w * 0.19f + k * d, paint);
+                }
+            }
+
+            float radius = w * 0.19f;
+            // Soft shadow under the key
+            for (int k = 3; k >= 1; k--) {
+                RectF shadow = new RectF(base);
+                shadow.offset(0, k * d);
+                paint.setColor(0x28000000);
+                canvas.drawRoundRect(shadow, radius, radius, paint);
+            }
+
+            // Body of the keycap: its front wall gets darker towards the bottom
+            fill(canvas, base, radius,
+                    red ? 0xFFB9252D : 0xFF18191C, red ? 0xFF85181E : 0xFF131417);
+            // Shade the left and right walls so they look rounded
+            paint.setColor(0xFF000000);
+            paint.setShader(new LinearGradient(base.left, 0, base.right, 0,
+                    new int[] {0x28000000, 0x00000000, 0x00000000, 0x28000000},
+                    new float[] {0f, 0.18f, 0.82f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(base, radius, radius, paint);
+            paint.setShader(null);
+            if (!red && glow > 0) {
+                paint.setColor(0xFFE0242C);
+                paint.setAlpha((int) (35 * glow));
+                canvas.drawRoundRect(base, radius, radius, paint);
+                stroke(canvas, base, radius, ((int) (150 * glow) << 24) | 0xE0242C);
+            }
+
+            // Edge of the base, so it stands out against the black background
+            stroke(canvas, base, radius, red ? 0x50FF7A80 : 0x0CFFFFFF);
+
+            // Top face, lit from above
+            float side = w * 0.085f;
+            RectF top = new RectF(base.left + side, base.top + d,
+                    base.right - side, base.bottom - base.height() * (down ? 0.11f : 0.175f));
+            float round = w * 0.23f;
+            fill(canvas, top, round,
+                    red ? 0xFFEE3A42 : 0xFF242528, red ? 0xFFBE262E : 0xFF1E1F22);
+            // Slight hollow in the middle, where a finger rests
+            paint.setColor(0xFF000000);
+            paint.setShader(new RadialGradient(top.centerX(), top.centerY(),
+                    Math.max(top.width(), top.height()) * 0.55f,
+                    red ? 0x30600008 : 0x14000000, 0x00000000, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(top, round, round, paint);
+            // Rim: bright along the top edge, fading towards the bottom
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.2f * d);
+            paint.setShader(new LinearGradient(0, top.top, 0, top.bottom,
+                    new int[] {red ? 0xC0FF9A9E : 0xFF404144, red ? 0x30FF9A9E : 0xFF29292D,
+                            red ? 0x80FF7A80 : 0xFF414245},
+                    new float[] {0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(top, round, round, paint);
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
+
+            if (shift) drawLed(canvas, top.right - 7 * d, top.top + 7 * d, down || shiftOn);
+        }
+
+        private void drawLed(Canvas canvas, float x, float y, boolean on) {
+            float d = dp();
+            paint.setStyle(Paint.Style.FILL);
+            if (on) {
+                paint.setColor(0x4035E065);
+                canvas.drawCircle(x, y, 5.5f * d, paint);
+            }
+            // Socket the light sits in
+            paint.setColor(0xB0200507);
+            canvas.drawCircle(x, y, 3.8f * d, paint);
+            // Dome: bright towards the top left, dark at the edge
+            paint.setColor(0xFF000000);
+            paint.setShader(new RadialGradient(x - d, y - d, 4.2f * d,
+                    on ? new  instanceof TextView && ((TextView) child).getTextSize() < main * 0.8f;
                 child.setTranslationX(0);
                 child.setTranslationY(hint ? sink : lift + sink);
                 if (child instanceof TextView) {
