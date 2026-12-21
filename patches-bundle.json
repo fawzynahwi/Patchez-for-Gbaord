@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-21T10:01:19",
-  "description": "## 1.0.0 (2026-12-21)\n\n### ✨ New Features\n\n* custom key sounds ([d853e46](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/d853e46ea2425d5be8f7d84a8cd6b87f4ad56f8f))",
-  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.0.0/patches-1.0.0.mpp",
+  "created_at": "2026-12-21T10:33:44",
+  "description": "## [1.1.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.0.0...v1.1.0) (2026-12-21)\n\n### ✨ New Features\n\n* sound variations ([ed6bb6b](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/ed6bb6b806155385d1fde8825a8b8cc003fedd10))",
+  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.1.0/patches-1.1.0.mpp",
   "signature_download_url": "",
-  "version": "1.0.0"
+  "version": "1.1.0"
 }
