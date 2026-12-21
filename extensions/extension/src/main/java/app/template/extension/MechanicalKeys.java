@@ -11,6 +11,7 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
@@ -185,6 +186,34 @@ public final class MechanicalKeys {
         }
     }
 
+    private static final class Light extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path keys;
+        private final float x, y, radius;
+
+        Light(Path keys, float x, float y, float radius) {
+            this.keys = keys;
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+            paint.setShader(new RadialGradient(x, y, radius,
+                    new int[] {0xE0FF2D36, 0x90FF2D36, 0x00FF2D36},
+                    new float[] {0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            canvas.save();
+            canvas.clipOutPath(keys); // never paint over a key
+            canvas.drawCircle(x, y, radius, paint);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter filter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     private static final class Preview extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF card;
@@ -236,6 +265,35 @@ public final class MechanicalKeys {
             return view.getResources().getDisplayMetrics().density;
         }
 
+        private Drawable light;
+        private View lightRoot;
+
+        private void showLight(boolean show) {
+            if (light != null) {
+                lightRoot.getOverlay().remove(light);
+                light = null;
+            }
+            if (!show) return;
+            lightRoot = view.getRootView();
+            int[] at = new int[2];
+            Path keys = new Path();
+            RectF pressed = null;
+            for (View key : new ArrayList<>(KEYS.keySet())) {
+                if (KEYS.get(key) == null || !key.isShown() || key.getRootView() != lightRoot) continue;
+                key.getLocationInWindow(at);
+                RectF r = new RectF(KEYS.get(key).getBounds());
+                r.offset(at[0], at[1]);
+                r.inset(0.7f * dp(), 3 * dp());
+                keys.addRoundRect(r, 7 * dp(), 7 * dp(), Path.Direction.CW);
+                if (key == view) pressed = r;
+            }
+            if (pressed == null) return;
+            light = new Light(keys, pressed.centerX(), pressed.centerY(),
+                    Math.min(pressed.width(), pressed.height()) * 1.5f);
+            light.setBounds(0, 0, lightRoot.getWidth(), lightRoot.getHeight());
+            lightRoot.getOverlay().add(light);
+        }
+
         private Drawable preview;
         private View previewRoot;
 
@@ -257,7 +315,7 @@ public final class MechanicalKeys {
                     centre + width * 0.45f, bottom);
 
             previewRoot = view.getRootView();
-            preview = new Preview(card, text, width * 0.55f, d);
+            preview = new Preview(card, text, width * 0.68f, d);
             preview.setBounds(0, 0, previewRoot.getWidth(), previewRoot.getHeight());
             previewRoot.getOverlay().add(preview);
         }
@@ -317,7 +375,6 @@ public final class MechanicalKeys {
         private void place(ViewGroup group, float main) {
             boolean space = view.getWidth() > unit * 2.5f && unit > 0;
             float sink = down ? 3 * dp() : 0;
-            float lift = space ? 0 : -view.getHeight() * 0.06f;
             for (int i = 0; i < group.getChildCount(); i++) {
                 View child = group.getChildAt(i);
                 if (child instanceof ViewGroup) {
@@ -326,12 +383,28 @@ public final class MechanicalKeys {
                 }
                 boolean hint = child instanceof TextView && ((TextView) child).getTextSize() < main * 0.8f;
                 child.setTranslationX(0);
-                child.setTranslationY(hint ? sink : lift + sink);
+                child.setTranslationY(hint || space ? sink : toFaceCentre(child) + sink);
                 if (child instanceof TextView) {
                     ((TextView) child).setTextColor(
                             hint ? 0x70FFFFFF : down || shift ? 0xFFFFFFFF : 0xFFAFAFAF);
                 }
             }
+        }
+
+        /** Distance to move a letter or icon so it sits in the middle of the top face. */
+        private float toFaceCentre(View child) {
+            if (child.getHeight() == 0) return 0;
+            float top = 0;
+            for (View v = child; v != view && v.getParent() instanceof View; v = (View) v.getParent()) {
+                top += v.getTop();
+            }
+            float centre = child.getHeight() / 2f;
+            if (child instanceof TextView && child.getBaseline() > 0) {
+                // Use where the glyph is drawn, not the text box, which Gboard offsets for hints
+                centre = child.getBaseline() - ((TextView) child).getTextSize() * 0.3f;
+            }
+            float face = 3 * dp() + (view.getHeight() - 6 * dp()) * 0.415f;
+            return face - (top + centre);
         }
 
         void glow() {
@@ -357,6 +430,7 @@ public final class MechanicalKeys {
             down = pressed;
             arrange();
             if (down) glowNeighbours(view);
+            showLight(down);
             showPreview(down);
             invalidateSelf();
             return true;
@@ -391,16 +465,6 @@ public final class MechanicalKeys {
             boolean red = shift || enter || down;
             float w = Math.min(base.width(), base.height());
 
-            // Glow confined to the gap around the pressed key, so it never covers neighbours
-            if (down) {
-                for (int k = 3; k >= 1; k--) {
-                    RectF halo = new RectF(base);
-                    halo.inset(-k * d, -k * d);
-                    paint.setColor(0x45FF2D36);
-                    canvas.drawRoundRect(halo, w * 0.19f + k * d, w * 0.19f + k * d, paint);
-                }
-            }
-
             float radius = w * 0.19f;
             // Soft shadow under the key
             for (int k = 3; k >= 1; k--) {
@@ -422,9 +486,9 @@ public final class MechanicalKeys {
             paint.setShader(null);
             if (!red && glow > 0) {
                 paint.setColor(0xFFE0242C);
-                paint.setAlpha((int) (35 * glow));
+                paint.setAlpha((int) (75 * glow));
                 canvas.drawRoundRect(base, radius, radius, paint);
-                stroke(canvas, base, radius, ((int) (150 * glow) << 24) | 0xE0242C);
+                stroke(canvas, base, radius, ((int) (210 * glow) << 24) | 0xFF2D36);
             }
 
             // Edge of the base, so it stands out against the black background
@@ -453,6 +517,12 @@ public final class MechanicalKeys {
             canvas.drawRoundRect(top, round, round, paint);
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
+
+            if (!red && glow > 0) {
+                paint.setColor(0xFFE0242C);
+                paint.setAlpha((int) (30 * glow));
+                canvas.drawRoundRect(top, round, round, paint);
+            }
 
             if (shift) drawLed(canvas, top.right - 7 * d, top.top + 7 * d, down || shiftOn);
         }
