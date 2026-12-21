@@ -7,6 +7,7 @@ import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
@@ -100,8 +101,11 @@ public final class MechanicalKeys {
             Cap cap = entry.getValue();
             if (other == pressed || cap == null || !other.isShown()) continue;
             other.getLocationOnScreen(b);
-            double distance = Math.hypot(a[0] - b[0], a[1] - b[1]);
-            if (distance < pressed.getWidth() * 1.8) cap.glow();
+            double distance = Math.hypot(a[0] + pressed.getWidth() / 2f - b[0] - other.getWidth() / 2f,
+                    a[1] + pressed.getHeight() / 2f - b[1] - other.getHeight() / 2f);
+            // Centre to centre, in letter-key widths, so a wide space bar doesn't light everything
+            int reach = unit > 0 ? unit : Math.min(pressed.getWidth(), pressed.getHeight());
+            if (distance < reach * 1.7) cap.glow();
         }
     }
 
@@ -122,13 +126,50 @@ public final class MechanicalKeys {
             return view.getResources().getDisplayMetrics().density;
         }
 
-        /** Centres the labels and icons on the top face. */
+        /** Moves the label onto the top face and the symbol hint inside its top right corner. */
         void arrange() {
             clean(view, shift ? Integer.valueOf(0xFFFFFFFF) : enter ? Integer.valueOf(0xFF1A0505) : null);
-            if (!(view instanceof ViewGroup)) return;
-            float y = -view.getHeight() * 0.07f + (down ? 3 * dp() : 0);
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) group.getChildAt(i).setTranslationY(y);
+            // Lets the glow of a pressed key spill past its edges
+            Object parent = view.getParent();
+            for (int i = 0; i < 3 && parent instanceof ViewGroup; i++) {
+                ((ViewGroup) parent).setClipChildren(false);
+                ((ViewGroup) parent).setClipToPadding(false);
+                parent = ((ViewGroup) parent).getParent();
+            }
+            if (view instanceof ViewGroup) {
+                ((ViewGroup) view).setClipChildren(false);
+                place((ViewGroup) view, largestText(view));
+            }
+        }
+
+        private float largestText(View v) {
+            if (v instanceof TextView) return ((TextView) v).getTextSize();
+            float max = 0;
+            if (v instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) v;
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    max = Math.max(max, largestText(group.getChildAt(i)));
+                }
+            }
+            return max;
+        }
+
+        private void place(ViewGroup group, float main) {
+            float lift = -view.getHeight() * 0.07f + (down ? 3 * dp() : 0);
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child instanceof ViewGroup) {
+                    place((ViewGroup) child, main);
+                    continue;
+                }
+                boolean hint = child instanceof TextView && ((TextView) child).getTextSize() < main * 0.8f;
+                child.setTranslationX(hint ? -5 * dp() : 0);
+                child.setTranslationY(hint ? 4 * dp() + (down ? 3 * dp() : 0) : lift);
+                if (child instanceof TextView) {
+                    ((TextView) child).setTextColor(
+                            hint ? 0x70FFFFFF : down || shift ? 0xFFFFFFFF : 0xFFAFAFAF);
+                }
+            }
         }
 
         void glow() {
@@ -186,6 +227,17 @@ public final class MechanicalKeys {
             if (down) base.top += 3 * d;
             boolean red = shift || enter || down;
             float w = Math.min(base.width(), base.height());
+
+            // Light spilling out around the key being pressed
+            if (down) {
+                float radius = Math.max(base.width(), base.height()) * 0.85f;
+                paint.setColor(0xFF000000);
+                paint.setShader(new RadialGradient(base.centerX(), base.centerY(), radius,
+                        new int[] {0xB0FF2D36, 0x60FF2D36, 0x00FF2D36},
+                        new float[] {0.4f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+                canvas.drawCircle(base.centerX(), base.centerY(), radius, paint);
+                paint.setShader(null);
+            }
 
             // Body of the keycap
             fill(canvas, base, w * 0.23f,
