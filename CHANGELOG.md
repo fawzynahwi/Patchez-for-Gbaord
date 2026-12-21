@@ -1,3 +1,9 @@
+## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* glow ([ed790a9](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/ed790a92531ac01b4ccba1cc632133fe5356eac3))
+
 ## [1.9.1](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.0...v1.9.1) (2026-12-21)
 
 ### 🐛 Bug Fixes
