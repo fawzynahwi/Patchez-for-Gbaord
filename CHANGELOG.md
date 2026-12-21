@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.4.0...v1.5.0) (2026-12-21)
+
+### ✨ New Features
+
+* press glow and taller key fit, ([816a1fe](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/816a1fed466eca0746f9f62e9dc689da4f2ac907))
+
 ## [1.4.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.3.0...v1.4.0) (2026-12-21)
 
 ### ✨ New Features
