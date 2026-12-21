@@ -1,3 +1,9 @@
+## [1.7.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.6.0...v1.7.0) (2026-12-21)
+
+### ✨ New Features
+
+* amoled, shift led, glow and flash fixes ([18a4be9](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/18a4be961500c852c379a576d3c725c1ba80fb85))
+
 ## [1.6.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.5.0...v1.6.0) (2026-12-21)
 
 ### ✨ New Features
