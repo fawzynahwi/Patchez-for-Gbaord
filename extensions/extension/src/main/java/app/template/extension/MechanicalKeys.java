@@ -375,6 +375,7 @@ public final class MechanicalKeys {
         private void place(ViewGroup group, float main) {
             boolean space = view.getWidth() > unit * 2.5f && unit > 0;
             float sink = down ? 3 * dp() : 0;
+            float lift = space ? 0 : -view.getHeight() * 0.06f;
             for (int i = 0; i < group.getChildCount(); i++) {
                 View child = group.getChildAt(i);
                 if (child instanceof ViewGroup) {
@@ -383,28 +384,12 @@ public final class MechanicalKeys {
                 }
                 boolean hint = child instanceof TextView && ((TextView) child).getTextSize() < main * 0.8f;
                 child.setTranslationX(0);
-                child.setTranslationY(hint || space ? sink : toFaceCentre(child) + sink);
+                child.setTranslationY(hint ? sink : lift + sink);
                 if (child instanceof TextView) {
                     ((TextView) child).setTextColor(
                             hint ? 0x70FFFFFF : down || shift ? 0xFFFFFFFF : 0xFFAFAFAF);
                 }
             }
-        }
-
-        /** Distance to move a letter or icon so it sits in the middle of the top face. */
-        private float toFaceCentre(View child) {
-            if (child.getHeight() == 0) return 0;
-            float top = 0;
-            for (View v = child; v != view && v.getParent() instanceof View; v = (View) v.getParent()) {
-                top += v.getTop();
-            }
-            float centre = child.getHeight() / 2f;
-            if (child instanceof TextView && child.getBaseline() > 0) {
-                // Use where the glyph is drawn, not the text box, which Gboard offsets for hints
-                centre = child.getBaseline() - ((TextView) child).getTextSize() * 0.3f;
-            }
-            float face = 3 * dp() + (view.getHeight() - 6 * dp()) * 0.415f;
-            return face - (top + centre);
         }
 
         void glow() {
