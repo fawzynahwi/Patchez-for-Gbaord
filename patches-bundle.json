@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-21T16:09:39",
-  "description": "## [1.9.1](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.0...v1.9.1) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* center key letters ([3216587](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/3216587adec7c68bed611771384326756a3e77ca))",
-  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.9.1/patches-1.9.1.mpp",
+  "created_at": "2026-12-21T16:29:34",
+  "description": "## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* glow ([ed790a9](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/ed790a92531ac01b4ccba1cc632133fe5356eac3))",
+  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.9.2/patches-1.9.2.mpp",
   "signature_download_url": "",
-  "version": "1.9.1"
+  "version": "1.9.2"
 }
