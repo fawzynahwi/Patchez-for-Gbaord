@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.5.0...v1.6.0) (2026-12-21)
+
+### ✨ New Features
+
+* 3d keycaps ([8405299](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/8405299033138d6786a431d88688257efaf37ffa))
+
 ## [1.5.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.4.0...v1.5.0) (2026-12-21)
 
 ### ✨ New Features
