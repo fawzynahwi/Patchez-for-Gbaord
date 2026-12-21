@@ -1,3 +1,9 @@
+## [1.8.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.7.0...v1.8.0) (2026-12-21)
+
+### ✨ New Features
+
+* 3d led, visible base, black nav bar ([38640c8](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/38640c8bd0be840b5ff111979f89d9d466d34476))
+
 ## [1.7.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.6.0...v1.7.0) (2026-12-21)
 
 ### ✨ New Features
