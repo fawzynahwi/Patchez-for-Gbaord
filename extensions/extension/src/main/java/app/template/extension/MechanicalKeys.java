@@ -11,7 +11,6 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
@@ -186,67 +185,6 @@ public final class MechanicalKeys {
         }
     }
 
-    private static final class Light extends Drawable {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path keys;
-        private final float x, y, radius;
-
-        Light(Path keys, float x, float y, float radius) {
-            this.keys = keys;
-            this.x = x;
-            this.y = y;
-            this.radius = radius;
-            paint.setShader(new RadialGradient(x, y, radius,
-                    new int[] {0xE0FF2D36, 0x90FF2D36, 0x00FF2D36},
-                    new float[] {0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
-        }
-
-        @Override
-        public void draw(Canvas canvas) {
-            canvas.save();
-            canvas.clipOutPath(keys); // never paint over a key
-            canvas.drawCircle(x, y, radius, paint);
-            canvas.restore();
-        }
-
-        @Override public void setAlpha(int alpha) {}
-        @Override public void setColorFilter(ColorFilter filter) {}
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-    }
-
-    private static final class Preview extends Drawable {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF card;
-        private final String text;
-        private final float size, d;
-
-        Preview(RectF card, String text, float size, float d) {
-            this.card = card;
-            this.text = text;
-            this.size = size;
-            this.d = d;
-        }
-
-        @Override
-        public void draw(Canvas canvas) {
-            paint.setColor(0x50000000);
-            RectF shadow = new RectF(card);
-            shadow.offset(0, 2 * d);
-            canvas.drawRoundRect(shadow, 7 * d, 7 * d, paint);
-            paint.setColor(0xFFEDEDEF);
-            canvas.drawRoundRect(card, 7 * d, 7 * d, paint);
-            paint.setColor(0xFF222326);
-            paint.setTextSize(size);
-            paint.setTextAlign(Paint.Align.CENTER);
-            canvas.drawText(text, card.centerX(),
-                    card.centerY() - (paint.ascent() + paint.descent()) / 2, paint);
-        }
-
-        @Override public void setAlpha(int alpha) {}
-        @Override public void setColorFilter(ColorFilter filter) {}
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-    }
-
     private static final class Cap extends Drawable {
         private final View view;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -263,61 +201,6 @@ public final class MechanicalKeys {
 
         private float dp() {
             return view.getResources().getDisplayMetrics().density;
-        }
-
-        private Drawable light;
-        private View lightRoot;
-
-        private void showLight(boolean show) {
-            if (light != null) {
-                lightRoot.getOverlay().remove(light);
-                light = null;
-            }
-            if (!show) return;
-            lightRoot = view.getRootView();
-            int[] at = new int[2];
-            Path keys = new Path();
-            RectF pressed = null;
-            for (View key : new ArrayList<>(KEYS.keySet())) {
-                if (KEYS.get(key) == null || !key.isShown() || key.getRootView() != lightRoot) continue;
-                key.getLocationInWindow(at);
-                RectF r = new RectF(KEYS.get(key).getBounds());
-                r.offset(at[0], at[1]);
-                r.inset(0.7f * dp(), 3 * dp());
-                keys.addRoundRect(r, 7 * dp(), 7 * dp(), Path.Direction.CW);
-                if (key == view) pressed = r;
-            }
-            if (pressed == null) return;
-            light = new Light(keys, pressed.centerX(), pressed.centerY(),
-                    Math.min(pressed.width(), pressed.height()) * 1.5f);
-            light.setBounds(0, 0, lightRoot.getWidth(), lightRoot.getHeight());
-            lightRoot.getOverlay().add(light);
-        }
-
-        private Drawable preview;
-        private View previewRoot;
-
-        private void showPreview(boolean show) {
-            if (preview != null) {
-                previewRoot.getOverlay().remove(preview);
-                preview = null;
-            }
-            String text = label(view);
-            if (!show || text.length() != 1) return;
-
-            float d = dp();
-            float width = unit > 0 ? unit : view.getWidth();
-            int[] at = new int[2];
-            view.getLocationInWindow(at);
-            float centre = at[0] + view.getWidth() / 2f;
-            float bottom = at[1] + 2 * d;
-            RectF card = new RectF(centre - width * 0.45f, bottom - width * 1.4f,
-                    centre + width * 0.45f, bottom);
-
-            previewRoot = view.getRootView();
-            preview = new Preview(card, text, width * 0.68f, d);
-            preview.setBounds(0, 0, previewRoot.getWidth(), previewRoot.getHeight());
-            previewRoot.getOverlay().add(preview);
         }
 
         /** Redraws the shift dot whenever shift or caps lock changes. */
@@ -415,8 +298,6 @@ public final class MechanicalKeys {
             down = pressed;
             arrange();
             if (down) glowNeighbours(view);
-            showLight(down);
-            showPreview(down);
             invalidateSelf();
             return true;
         }
@@ -445,12 +326,22 @@ public final class MechanicalKeys {
                 if (label.equals("a")) base.left = base.right - unit;
                 if (label.equals("l")) base.right = base.left + unit;
             }
-            base.inset(0.7f * d, 3f * d);
+            base.inset(1.5f * d, 2.5f * d);
             if (down) base.top += 3 * d;
             boolean red = shift || enter || down;
             float w = Math.min(base.width(), base.height());
 
-            float radius = w * 0.19f;
+            // Glow confined to the gap around the pressed key, so it never covers neighbours
+            if (down) {
+                for (int k = 3; k >= 1; k--) {
+                    RectF halo = new RectF(base);
+                    halo.inset(-k * d, -k * d);
+                    paint.setColor(0x45FF2D36);
+                    canvas.drawRoundRect(halo, w * 0.23f + k * d, w * 0.23f + k * d, paint);
+                }
+            }
+
+            float radius = w * 0.23f;
             // Soft shadow under the key
             for (int k = 3; k >= 1; k--) {
                 RectF shadow = new RectF(base);
@@ -461,53 +352,47 @@ public final class MechanicalKeys {
 
             // Body of the keycap: its front wall gets darker towards the bottom
             fill(canvas, base, radius,
-                    red ? 0xFFB9252D : 0xFF18191C, red ? 0xFF85181E : 0xFF131417);
+                    red ? 0xFFB9252D : 0xFF292929, red ? 0xFF85181E : 0xFF151515);
             // Shade the left and right walls so they look rounded
             paint.setColor(0xFF000000);
             paint.setShader(new LinearGradient(base.left, 0, base.right, 0,
-                    new int[] {0x28000000, 0x00000000, 0x00000000, 0x28000000},
+                    new int[] {0x50000000, 0x00000000, 0x00000000, 0x50000000},
                     new float[] {0f, 0.18f, 0.82f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(base, radius, radius, paint);
             paint.setShader(null);
             if (!red && glow > 0) {
                 paint.setColor(0xFFE0242C);
-                paint.setAlpha((int) (75 * glow));
+                paint.setAlpha((int) (35 * glow));
                 canvas.drawRoundRect(base, radius, radius, paint);
-                stroke(canvas, base, radius, ((int) (210 * glow) << 24) | 0xFF2D36);
+                stroke(canvas, base, radius, ((int) (150 * glow) << 24) | 0xE0242C);
             }
 
             // Edge of the base, so it stands out against the black background
-            stroke(canvas, base, radius, red ? 0x50FF7A80 : 0x0CFFFFFF);
+            stroke(canvas, base, radius, red ? 0x50FF7A80 : 0x22FFFFFF);
 
             // Top face, lit from above
-            float side = w * 0.085f;
+            float side = w * 0.08f;
             RectF top = new RectF(base.left + side, base.top + d,
-                    base.right - side, base.bottom - base.height() * (down ? 0.11f : 0.175f));
-            float round = w * 0.23f;
+                    base.right - side, base.bottom - base.height() * (down ? 0.13f : 0.22f));
+            float round = w * 0.27f;
             fill(canvas, top, round,
-                    red ? 0xFFEE3A42 : 0xFF242528, red ? 0xFFBE262E : 0xFF1E1F22);
+                    red ? 0xFFEE3A42 : 0xFF323232, red ? 0xFFBE262E : 0xFF1C1C1C);
             // Slight hollow in the middle, where a finger rests
             paint.setColor(0xFF000000);
             paint.setShader(new RadialGradient(top.centerX(), top.centerY(),
                     Math.max(top.width(), top.height()) * 0.55f,
-                    red ? 0x30600008 : 0x14000000, 0x00000000, Shader.TileMode.CLAMP));
+                    red ? 0x30600008 : 0x38000000, 0x00000000, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(top, round, round, paint);
             // Rim: bright along the top edge, fading towards the bottom
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1.2f * d);
             paint.setShader(new LinearGradient(0, top.top, 0, top.bottom,
-                    new int[] {red ? 0xC0FF9A9E : 0xFF404144, red ? 0x30FF9A9E : 0xFF29292D,
-                            red ? 0x80FF7A80 : 0xFF414245},
+                    new int[] {red ? 0xC0FF9A9E : 0x60FFFFFF, red ? 0x30FF9A9E : 0x10FFFFFF,
+                            red ? 0x80FF7A80 : 0x35FFFFFF},
                     new float[] {0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(top, round, round, paint);
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
-
-            if (!red && glow > 0) {
-                paint.setColor(0xFFE0242C);
-                paint.setAlpha((int) (30 * glow));
-                canvas.drawRoundRect(top, round, round, paint);
-            }
 
             if (shift) drawLed(canvas, top.right - 7 * d, top.top + 7 * d, down || shiftOn);
         }
