@@ -1,3 +1,9 @@
+## [1.9.1](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.0...v1.9.1) (2026-12-21)
+
+### 🐛 Bug Fixes
+
+* center key letters ([3216587](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/3216587adec7c68bed611771384326756a3e77ca))
+
 ## [1.9.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.8.0...v1.9.0) (2026-12-21)
 
 ### ✨ New Features
