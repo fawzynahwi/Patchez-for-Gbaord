@@ -7,12 +7,14 @@ import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -28,13 +30,41 @@ public final class MechanicalKeys {
         if (KEYS.containsKey(view)) return;
         KEYS.put(view, null);
         // Gboard binds labels and backgrounds after construction, so style on every layout.
-        view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> style(v)));
+        view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> styleBeforeDraw(v));
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { styleBeforeDraw(v); }
+            @Override public void onViewDetachedFromWindow(View v) {}
+        });
+    }
+
+    private static void styleBeforeDraw(View view) {
+        view.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                view.getViewTreeObserver().removeOnPreDrawListener(this);
+                style(view);
+                return true;
+            }
+        });
+    }
+
+    /** Recolours Gboard's own panels to pure black, keeping their shape. */
+    private static void blacken(View key) {
+        Object parent = key.getParent();
+        while (parent instanceof View) {
+            View v = (View) parent;
+            if (v.getBackground() != null) {
+                v.getBackground().mutate().setColorFilter(0xFF000000, PorterDuff.Mode.SRC_IN);
+            }
+            parent = v.getParent();
+        }
     }
 
     // Width of an ordinary letter key, used to keep wider touch areas (A, L) the same size
     private static int unit;
 
     private static void style(View view) {
+        blacken(view);
         if (inToolbar(view)) return;
         Cap cap = KEYS.get(view);
         if (cap == null) {
@@ -44,7 +74,9 @@ public final class MechanicalKeys {
         cap.label = label(view).toLowerCase(Locale.ROOT);
         String text = (view.getContentDescription() + " " + cap.label).toLowerCase(Locale.ROOT);
         cap.shift = text.contains("shift");
-        cap.enter = text.contains("enter");
+        cap.enter = text.matches("(?s).*\\b(enter|return|done|go|send|next)\\b.*");
+        cap.search = text.contains("search");
+        if (cap.shift) cap.watchShift();
         if (cap.label.matches("[sdfghjk]") && view.getWidth() > 0) unit = view.getWidth();
         if (view.getBackground() != cap) view.setBackground(cap);
         cap.arrange();
@@ -113,7 +145,8 @@ public final class MechanicalKeys {
         private final View view;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         String label = "";
-        boolean shift, enter;
+        boolean shift, enter, search;
+        private boolean watching, shiftOn;
         private boolean down;
         private float glow;
         private ValueAnimator fade;
@@ -126,9 +159,29 @@ public final class MechanicalKeys {
             return view.getResources().getDisplayMetrics().density;
         }
 
+        /** Redraws the shift dot whenever shift or caps lock changes. */
+        void watchShift() {
+            if (watching) return;
+            watching = true;
+            view.getViewTreeObserver().addOnPreDrawListener(() -> {
+                String state = String.valueOf(view.getContentDescription()).toLowerCase(Locale.ROOT);
+                boolean on = view.isSelected() || view.isActivated()
+                        || state.matches("(?s).*(\\bon\\b|enabled|caps lock).*");
+                if (on != shiftOn) {
+                    shiftOn = on;
+                    invalidateSelf();
+                }
+                return true;
+            });
+        }
+
         /** Moves the label onto the top face and the symbol hint inside its top right corner. */
         void arrange() {
-            clean(view, shift ? Integer.valueOf(0xFFFFFFFF) : enter ? Integer.valueOf(0xFF1A0505) : null);
+            Integer icon = null;
+            if (search) icon = 0xFFFFC107; // same yellow as the space bar symbol
+            else if (shift) icon = 0xFFFFFFFF;
+            else if (enter) icon = 0xFF1A0505;
+            clean(view, icon);
             // Lets the glow of a pressed key spill past its edges
             Object parent = view.getParent();
             for (int i = 0; i < 3 && parent instanceof ViewGroup; i++) {
@@ -234,15 +287,14 @@ public final class MechanicalKeys {
             boolean red = shift || enter || down;
             float w = Math.min(base.width(), base.height());
 
-            // Light spilling out around the key being pressed
+            // Glow confined to the gap around the pressed key, so it never covers neighbours
             if (down) {
-                float radius = Math.max(base.width(), base.height()) * 0.85f;
-                paint.setColor(0xFF000000);
-                paint.setShader(new RadialGradient(base.centerX(), base.centerY(), radius,
-                        new int[] {0xB0FF2D36, 0x60FF2D36, 0x00FF2D36},
-                        new float[] {0.4f, 0.65f, 1f}, Shader.TileMode.CLAMP));
-                canvas.drawCircle(base.centerX(), base.centerY(), radius, paint);
-                paint.setShader(null);
+                for (int k = 3; k >= 1; k--) {
+                    RectF halo = new RectF(base);
+                    halo.inset(-k * d, -k * d);
+                    paint.setColor(0x45FF2D36);
+                    canvas.drawRoundRect(halo, w * 0.23f + k * d, w * 0.23f + k * d, paint);
+                }
             }
 
             float radius = w * 0.23f;
@@ -299,7 +351,7 @@ public final class MechanicalKeys {
                 float x = top.right - 7 * d, y = top.top + 7 * d;
                 paint.setColor(0x80FFFFFF);
                 canvas.drawCircle(x, y, 3 * d, paint);
-                paint.setColor(0xFF10201A);
+                paint.setColor(down || shiftOn ? 0xFF35E065 : 0xFF10201A);
                 canvas.drawCircle(x, y, 2.2f * d, paint);
             }
         }
