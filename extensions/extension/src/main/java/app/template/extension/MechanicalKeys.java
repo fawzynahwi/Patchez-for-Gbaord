@@ -60,11 +60,26 @@ public final class MechanicalKeys {
         }
     }
 
+    /** Full-width panels beside the keys, including the bar under the keyboard. */
+    private static void blackenBars(View v, int width) {
+        if (KEYS.containsKey(v)) return;
+        boolean navigationBar = v.getId() == android.R.id.navigationBarBackground;
+        if (v.getBackground() != null && width > 0 && (navigationBar || v.getWidth() == width)) {
+            v.getBackground().mutate().setColorFilter(0xFF000000, PorterDuff.Mode.SRC_IN);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) blackenBars(group.getChildAt(i), width);
+        }
+    }
+
     // Width of an ordinary letter key, used to keep wider touch areas (A, L) the same size
     private static int unit;
 
     private static void style(View view) {
         blacken(view);
+        View root = view.getRootView();
+        blackenBars(root, root.getWidth());
         if (inToolbar(view)) return;
         Cap cap = KEYS.get(view);
         if (cap == null) {
@@ -76,6 +91,10 @@ public final class MechanicalKeys {
         cap.shift = text.contains("shift");
         cap.enter = text.matches("(?s).*\\b(enter|return|done|go|send|next)\\b.*");
         cap.search = text.contains("search");
+        if (text.contains("language") || text.contains("keyboard")) {
+            cap.enter = false;
+            clean(view, 0xFFAFAFAF);
+        }
         if (cap.shift) cap.watchShift();
         if (cap.label.matches("[sdfghjk]") && view.getWidth() > 0) unit = view.getWidth();
         if (view.getBackground() != cap) view.setBackground(cap);
@@ -308,11 +327,11 @@ public final class MechanicalKeys {
 
             // Body of the keycap: its front wall gets darker towards the bottom
             fill(canvas, base, radius,
-                    red ? 0xFFB9252D : 0xFF1B1B1B, red ? 0xFF85181E : 0xFF0C0C0C);
+                    red ? 0xFFB9252D : 0xFF292929, red ? 0xFF85181E : 0xFF151515);
             // Shade the left and right walls so they look rounded
             paint.setColor(0xFF000000);
             paint.setShader(new LinearGradient(base.left, 0, base.right, 0,
-                    new int[] {0x60000000, 0x00000000, 0x00000000, 0x60000000},
+                    new int[] {0x50000000, 0x00000000, 0x00000000, 0x50000000},
                     new float[] {0f, 0.18f, 0.82f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(base, radius, radius, paint);
             paint.setShader(null);
@@ -323,10 +342,13 @@ public final class MechanicalKeys {
                 stroke(canvas, base, radius, ((int) (150 * glow) << 24) | 0xE0242C);
             }
 
+            // Edge of the base, so it stands out against the black background
+            stroke(canvas, base, radius, red ? 0x50FF7A80 : 0x22FFFFFF);
+
             // Top face, lit from above
             float side = w * 0.08f;
             RectF top = new RectF(base.left + side, base.top + d,
-                    base.right - side, base.bottom - base.height() * (down ? 0.12f : 0.20f));
+                    base.right - side, base.bottom - base.height() * (down ? 0.13f : 0.22f));
             float round = w * 0.27f;
             fill(canvas, top, round,
                     red ? 0xFFEE3A42 : 0xFF323232, red ? 0xFFBE262E : 0xFF1C1C1C);
@@ -347,13 +369,30 @@ public final class MechanicalKeys {
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
 
-            if (shift) {
-                float x = top.right - 7 * d, y = top.top + 7 * d;
-                paint.setColor(0x80FFFFFF);
-                canvas.drawCircle(x, y, 3 * d, paint);
-                paint.setColor(down || shiftOn ? 0xFF35E065 : 0xFF10201A);
-                canvas.drawCircle(x, y, 2.2f * d, paint);
+            if (shift) drawLed(canvas, top.right - 7 * d, top.top + 7 * d, down || shiftOn);
+        }
+
+        private void drawLed(Canvas canvas, float x, float y, boolean on) {
+            float d = dp();
+            paint.setStyle(Paint.Style.FILL);
+            if (on) {
+                paint.setColor(0x4035E065);
+                canvas.drawCircle(x, y, 5.5f * d, paint);
             }
+            // Socket the light sits in
+            paint.setColor(0xB0200507);
+            canvas.drawCircle(x, y, 3.8f * d, paint);
+            // Dome: bright towards the top left, dark at the edge
+            paint.setColor(0xFF000000);
+            paint.setShader(new RadialGradient(x - d, y - d, 4.2f * d,
+                    on ? new int[] {0xFFB8FFC9, 0xFF2FCB58, 0xFF0B5A22}
+                       : new int[] {0xFF4E6B5C, 0xFF14261E, 0xFF050B08},
+                    new float[] {0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawCircle(x, y, 3 * d, paint);
+            paint.setShader(null);
+            // Reflection
+            paint.setColor(on ? 0xE0FFFFFF : 0x80FFFFFF);
+            canvas.drawCircle(x - d, y - d, 0.7f * d, paint);
         }
 
         @Override public void setAlpha(int alpha) {}
