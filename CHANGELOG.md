@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.0.0...v1.1.0) (2026-12-21)
+
+### ✨ New Features
+
+* sound variations ([ed6bb6b](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/ed6bb6b806155385d1fde8825a8b8cc003fedd10))
+
 ## 1.0.0 (2026-12-21)
 
 ### ✨ New Features
