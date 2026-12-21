@@ -1,3 +1,10 @@
+## [1.4.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.3.0...v1.4.0) (2026-12-21)
+
+### ✨ New Features
+
+* match keycap design ([c667354](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/c667354992c885b2997bb21309de2790b5dd2438))
+* update keys ([44a8b4e](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/44a8b4e9b3bb09bda013e666cef15a1a64b7d4be))
+
 ## [1.3.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.2.0...v1.3.0) (2026-12-21)
 
 ### ✨ New Features
