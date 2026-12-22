@@ -814,3 +814,4 @@ public final class MechanicalKeys {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 }
+
