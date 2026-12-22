@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-21T16:54:22",
-  "description": "## [1.9.3](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.2...v1.9.3) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* layout ([421e976](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/421e97615abd969d3eaf7202efaca346fd53c131))",
-  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.9.3/patches-1.9.3.mpp",
+  "created_at": "2026-12-22T03:34:26",
+  "description": "## [1.9.4](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.3...v1.9.4) (2026-12-22)\n\n### 🐛 Bug Fixes\n\n* new layout ([cd0e187](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/cd0e187aa241cc4f2c531f5e74587cddff181a96))",
+  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.9.4/patches-1.9.4.mpp",
   "signature_download_url": "",
-  "version": "1.9.3"
+  "version": "1.9.4"
 }
