@@ -1,3 +1,4 @@
+
 package app.template.extension;
 
 import android.animation.ValueAnimator;
@@ -118,9 +119,27 @@ public final class MechanicalKeys {
         cap.enter = text.matches("(?s).*\\b(enter|return|done|go|send|next)\\b.*");
         cap.search = text.contains("search");
         if (cap.search) cap.enter = true; // the search key takes the accent of the enter key
-        cap.delete = text.matches("(?s).*\\b(delete|backspace)\\b.*");
         cap.emoji = text.contains("emoji");
-        cap.mode = cap.label.matches("\\?\\d.*|abc"); // ?123 / ABC switch
+        // Gboard words its descriptions and labels in the keyboard's language, so besides the
+        // English descriptions also use where the key sits and what it shows.
+        String description = describe(view).toLowerCase(Locale.ROOT);
+        String all = allText(view).trim();
+        int[] extent = extent(view);
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        int kw = view.getWidth(), kh = view.getHeight();
+        boolean bottomRow = at[1] + kh >= extent[2] - 0.5f * kh;
+        boolean secondRow = !bottomRow && at[1] + kh >= extent[2] - 1.7f * kh;
+        boolean atLeft = at[0] <= extent[0] + 0.25f * kw;
+        boolean atRight = at[0] + kw >= extent[1] - 0.25f * kw;
+        boolean spaceBar = unit > 0 && kw > unit * 2.5f;
+        cap.delete = text.matches("(?s).*\\b(delete|backspace)\\b.*")
+                || (all.isEmpty() && secondRow && atRight && !cap.shift && !cap.enter && !cap.search);
+        cap.mode = description.matches("(?s).*\\b(symbols?|letters|alphabet)\\b.*")
+                || all.matches("(?s)[?\\u061F\\uFF1F]\\p{Nd}.*")
+                || all.toLowerCase(Locale.ROOT).equals("abc")
+                || (bottomRow && (atLeft || atRight) && !spaceBar && all.length() >= 2
+                        && !all.matches("(?s)\\p{Nd}+\\s*\\p{Nd}+") && !cap.enter && !cap.shift);
         cap.symbols = cap.label.matches("\\?\\d.*|abc|=\\\\<|\\d/\\d");
         if (text.contains("language") || text.contains("keyboard")) {
             cap.enter = false;
@@ -129,6 +148,7 @@ public final class MechanicalKeys {
         if (cap.accent() != wasAccent) redrawAll();
         if (cap.shift) cap.watchShift();
         if (cap.label.matches("[sdfghjk]") && view.getWidth() > 0) unit = view.getWidth();
+        else if (unit == 0 && all.matches("\\p{Nd}") && view.getWidth() > 0) unit = view.getWidth();
         if (view.getBackground() != cap) view.setBackground(cap);
         cap.arrange();
         cap.invalidateSelf();
@@ -161,6 +181,32 @@ public final class MechanicalKeys {
             if (child.getBackground() != null) child.setBackground(null);
             clean(child, iconColor);
         }
+    }
+
+    /** Every piece of text inside the key, including small hints. */
+    private static String allText(View view) {
+        if (view instanceof TextView) return String.valueOf(((TextView) view).getText());
+        StringBuilder out = new StringBuilder();
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) out.append(allText(group.getChildAt(i)));
+        }
+        return out.toString();
+    }
+
+    /** Left, right and bottom edge of the keys currently on screen (screen pixels). */
+    private static int[] extent(View self) {
+        int minLeft = Integer.MAX_VALUE, maxRight = Integer.MIN_VALUE, maxBottom = Integer.MIN_VALUE;
+        int[] p = new int[2];
+        for (Map.Entry<View, Cap> entry : new ArrayList<>(KEYS.entrySet())) {
+            View v = entry.getKey();
+            if ((entry.getValue() == null && v != self) || !v.isShown() || v.getWidth() <= 0) continue;
+            v.getLocationOnScreen(p);
+            minLeft = Math.min(minLeft, p[0]);
+            maxRight = Math.max(maxRight, p[0] + v.getWidth());
+            maxBottom = Math.max(maxBottom, p[1] + v.getHeight());
+        }
+        return new int[] {minLeft, maxRight, maxBottom};
     }
 
     private static String label(View view) {
@@ -374,6 +420,12 @@ public final class MechanicalKeys {
                     centreOnFace((ImageView) child, sink);
                     continue;
                 }
+                if (child instanceof ImageView && main > 0f && !space) {
+                    // A small icon sharing the key with a character (the emoji above the comma):
+                    // centre it near the top of the face instead of wherever Gboard left it.
+                    hintIcon(child, sink);
+                    continue;
+                }
                 child.setTranslationX(0);
                 child.setTranslationY(lift + sink);
                 if (child instanceof TextView) {
@@ -391,6 +443,15 @@ public final class MechanicalKeys {
                     text.setTextColor(color);
                 }
             }
+        }
+
+        private void hintIcon(View icon, float sink) {
+            if (icon.getWidth() <= 0) return;
+            RectF face = faceRect(baseRect(new RectF(0, 0, view.getWidth(), view.getHeight())));
+            float cx = (icon.getLeft() + icon.getRight()) / 2f;
+            float cy = (icon.getTop() + icon.getBottom()) / 2f;
+            icon.setTranslationX(face.centerX() - cx);
+            icon.setTranslationY(face.top + 0.24f * face.height() - cy + sink);
         }
 
         private final java.util.Set<View> watched = java.util.Collections.newSetFromMap(new WeakHashMap<>());
@@ -480,7 +541,7 @@ public final class MechanicalKeys {
                 other.view.getLocationOnScreen(b);
                 double dx = cx - b[0] - other.view.getWidth() / 2f;
                 double dy = cy - b[1] - other.view.getHeight() / 2f;
-                double r = Math.hypot(dx, dy) / (1.8 * unit);
+                double r = Math.hypot(dx, dy) / (1.6 * unit);
                 best = Math.max(best, (float) Math.exp(-r * r));
             }
             return best;
@@ -547,28 +608,45 @@ public final class MechanicalKeys {
                     faceTop = 0xFFAA0010; faceBottom = 0xFF8E000A;
                 }
             } else if (accent) {
-                bodyTop = 0xFF7A000A; bodyBottom = 0xFF620008;
+                bodyTop = 0xFF8E000C; bodyBottom = 0xFFA9000F;
                 faceTop = 0xFFCA0714; faceBottom = 0xFFB0000D;
                 rimTop = 0x90FF5A6A; rimBottom = 0xB0FF7280;
             } else {
-                bodyTop = mix(0xFF151619, 0xFF3A1218, warm); bodyBottom = mix(0xFF101112, 0xFF4A1214, warm);
-                faceTop = mix(0xFF26272B, 0xFF4A1A20, warm); faceBottom = mix(0xFF1F2024, 0xFF3E161B, warm);
-                rimTop = mix(0xFF454649, 0xFF8A3640, warm); rimBottom = mix(0xFF404144, 0xFF74303A, warm);
+                bodyTop = mix(0xFF151619, 0xFF2C1014, warm); bodyBottom = mix(0xFF101112, 0xFF38100F, warm);
+                faceTop = mix(0xFF26272B, 0xFF3A191E, warm); faceBottom = mix(0xFF1F2024, 0xFF31151A, warm);
+                rimTop = mix(0xFF454649, 0xFF73363E, warm); rimBottom = mix(0xFF404144, 0xFF5F2E36, warm);
             }
 
             float bodyRadius = 8f * d;
             if (accent && !down) {
-                // Soft red light spilling into the gap around shift, enter and ?123
-                for (int k = 3; k >= 1; k--) {
+                // Soft red light spilling into the gap around the key, fading with distance
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.1f * d);
+                for (int k = 6; k >= 1; k--) {
+                    float f = 1f - k / 7f;
                     RectF halo = new RectF(base);
-                    halo.inset(-k * 0.8f * d, -k * 0.8f * d);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(0x1CFF2A3A);
-                    canvas.drawRoundRect(halo, bodyRadius + k * d, bodyRadius + k * d, paint);
+                    halo.inset(-k * 0.9f * d, -k * 0.9f * d);
+                    paint.setColor(((int) (0x2A * f * f) << 24) | 0xFF2A3A);
+                    canvas.drawRoundRect(halo, bodyRadius + k * 0.9f * d, bodyRadius + k * 0.9f * d, paint);
                 }
+                paint.setStyle(Paint.Style.FILL);
             }
             // Keycap body: the low wall around the top face
             fill(canvas, base, bodyRadius, bodyTop, bodyBottom);
+            if (accent && !down) {
+                // Wall lit from the face: brighter towards the bottom and in the middle,
+                // darker at the left and right edges
+                paint.setColor(0xFF000000);
+                paint.setShader(new LinearGradient(0, base.top, 0, base.bottom,
+                        new int[] {0x00FF3040, 0x00FF3040, 0x50FF3040},
+                        new float[] {0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(base, bodyRadius, bodyRadius, paint);
+                paint.setShader(new LinearGradient(base.left, 0, base.right, 0,
+                        new int[] {0x50000000, 0x00000000, 0x00000000, 0x50000000},
+                        new float[] {0f, 0.12f, 0.88f, 1f}, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(base, bodyRadius, bodyRadius, paint);
+                paint.setShader(null);
+            }
             if (!accent && !down) {
                 // Walls fall into shadow towards the outer edges
                 paint.setColor(0xFF000000);
@@ -582,14 +660,14 @@ public final class MechanicalKeys {
                 // Orange light leaking from under the key, only along the bottom edge
                 paint.setColor(0xFF000000);
                 paint.setShader(new LinearGradient(0, base.top, 0, base.bottom,
-                        new int[] {0x00FF2A3A, 0x00FF2A3A, ((int) (0x9A * warm) << 24) | 0xFF2A3A},
+                        new int[] {0x00FF2A3A, 0x00FF2A3A, ((int) (0x48 * warm) << 24) | 0xFF2A3A},
                         new float[] {0f, 0.7f, 1f}, Shader.TileMode.CLAMP));
                 canvas.drawRoundRect(base, bodyRadius, bodyRadius, paint);
                 paint.setShader(null);
             }
             // Hairline edge of the body
             int edge = accent || down ? 0x30FF9AA4
-                    : ((int) (0x14 + 0x70 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFE02A3A, warm * 1.5f) & 0xFFFFFF);
+                    : ((int) (0x14 + 0x44 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFE02A3A, warm * 1.5f) & 0xFFFFFF);
             stroke(canvas, base, bodyRadius, 0.8f * d, edge, edge);
 
             // Top face: nearly as tall as the body, with a thin wall left at the bottom
