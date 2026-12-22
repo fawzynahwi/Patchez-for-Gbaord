@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
@@ -228,11 +229,13 @@ public final class MechanicalKeys {
         }
     }
 
+    /** Tag GboardWu gives the logo it adds to the space bar. */
+    private static final String SPACEBAR_LOGO_TAG = "gboard-patches:spacebar-logo";
     private static final int TEXT = 0xFFCBCCCF;
     /** Brighter tint of the accent, for icons and labels on dark keys (the red itself is too dim there). */
     private static final int ORANGE = 0xFFFF3D4D;
     /** Maximum height of a keycap, as a multiple of a letter key's width. Taller cells are capped. */
-    private static final float MAX_HEIGHT = 1.67f;
+    private static final float MAX_HEIGHT = 1.93f;
 
     private static final class Cap extends Drawable {
         private final View view;
@@ -257,6 +260,26 @@ public final class MechanicalKeys {
             float cell = view.getHeight();
             float u = unit > 0 ? unit : Math.min(view.getWidth(), cell);
             return Math.min(cell, MAX_HEIGHT * u);
+        }
+
+        /** The keycap body inside the view, with tall cells capped and A/L kept narrow. */
+        RectF baseRect(RectF cell) {
+            float d = dp();
+            RectF base = new RectF(cell);
+            if (unit > 0 && base.width() > unit * 1.15f) {
+                if (label.equals("a")) base.left = base.right - unit;
+                if (label.equals("l")) base.right = base.left + unit;
+            }
+            float spare = Math.max(0f, (base.height() - capHeight()) / 2f);
+            base.inset(1.5f * d, 3f * d + spare);
+            return base;
+        }
+
+        /** The raised top face inside the body. */
+        RectF faceRect(RectF base) {
+            float side = 0.085f * (unit > 0 ? Math.min(unit, base.width()) : base.width());
+            return new RectF(base.left + side, base.top + base.height() * 0.015f,
+                    base.right - side, base.bottom - base.height() * 0.118f);
         }
 
         boolean accent() {
@@ -348,6 +371,10 @@ public final class MechanicalKeys {
                     ((TextView) child).setTextColor(down ? 0xB0FFFFFF : 0x70FFFFFF);
                     continue;
                 }
+                if (child instanceof ImageView && SPACEBAR_LOGO_TAG.equals(child.getTag())) {
+                    centreOnFace((ImageView) child, sink);
+                    continue;
+                }
                 child.setTranslationX(0);
                 child.setTranslationY(lift + sink);
                 if (child instanceof TextView) {
@@ -365,6 +392,61 @@ public final class MechanicalKeys {
                     text.setTextColor(color);
                 }
             }
+        }
+
+        private final java.util.Set<View> watched = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+        private Bitmap probe;
+
+        /**
+         * GboardWu's space bar logo is an extra ImageView. Where Gboard puts it, and any empty
+         * margin inside the image, is not under our control, so measure where the visible
+         * pixels really are and move them to the middle of the top face.
+         */
+        private void centreOnFace(ImageView logo, float sink) {
+            if (watched.add(logo)) {
+                logo.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                    if (r - l != or - ol || b - t != ob - ot) arrange();
+                });
+            }
+            int w = logo.getWidth(), h = logo.getHeight();
+            if (w <= 1 || h <= 1 || logo.getDrawable() == null) return;
+            RectF face = faceRect(baseRect(new RectF(0, 0, view.getWidth(), view.getHeight())));
+            float offX = 0f, offY = 0f;
+            try {
+                // Render the logo as shown, small, and find the box around its visible pixels
+                float scale = Math.min(1f, 96f / Math.max(w, h));
+                int pw = Math.max(1, Math.round(w * scale)), ph = Math.max(1, Math.round(h * scale));
+                if (probe == null || probe.getWidth() != pw || probe.getHeight() != ph) {
+                    probe = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
+                }
+                probe.eraseColor(0);
+                Canvas c = new Canvas(probe);
+                c.scale(scale, scale);
+                float alpha = logo.getAlpha();
+                logo.setAlpha(1f);
+                logo.draw(c);
+                logo.setAlpha(alpha);
+                int minX = pw, maxX = -1, minY = ph, maxY = -1;
+                for (int y = 0; y < ph; y++) {
+                    for (int x = 0; x < pw; x++) {
+                        if ((probe.getPixel(x, y) >>> 24) > 24) {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+                if (maxX >= minX) {
+                    offX = ((minX + maxX + 1) / 2f) / scale - w / 2f;
+                    offY = ((minY + maxY + 1) / 2f) / scale - h / 2f;
+                }
+            } catch (Throwable ignored) {
+            }
+            float cx = (logo.getLeft() + logo.getRight()) / 2f + offX;
+            float cy = (logo.getTop() + logo.getBottom()) / 2f + offY;
+            logo.setTranslationX(face.centerX() - cx);
+            logo.setTranslationY(face.centerY() - cy + sink);
         }
 
         void heat(float strength) {
@@ -399,7 +481,7 @@ public final class MechanicalKeys {
                 other.view.getLocationOnScreen(b);
                 double dx = cx - b[0] - other.view.getWidth() / 2f;
                 double dy = cy - b[1] - other.view.getHeight() / 2f;
-                double r = Math.hypot(dx, dy) / (1.5 * unit);
+                double r = Math.hypot(dx, dy) / (1.8 * unit);
                 best = Math.max(best, (float) Math.exp(-r * r));
             }
             return best;
@@ -449,13 +531,7 @@ public final class MechanicalKeys {
         @Override
         public void draw(Canvas canvas) {
             float d = dp();
-            RectF base = new RectF(getBounds());
-            if (unit > 0 && base.width() > unit * 1.15f) {
-                if (label.equals("a")) base.left = base.right - unit;
-                if (label.equals("l")) base.right = base.left + unit;
-            }
-            float spare = Math.max(0f, (base.height() - capHeight()) / 2f);
-            base.inset(1.5f * d, 3f * d + spare);
+            RectF base = baseRect(new RectF(getBounds()));
             boolean accent = accent();
             boolean wide = unit > 0 && base.width() > unit * 1.3f;
             float warm = accent || down ? 0f : Math.max(heat, ambient(base));
@@ -476,13 +552,23 @@ public final class MechanicalKeys {
                 faceTop = 0xFFCA0714; faceBottom = 0xFFB0000D;
                 rimTop = 0x90FF5A6A; rimBottom = 0xB0FF7280;
             } else {
-                bodyTop = mix(0xFF151619, 0xFF2A1013, warm); bodyBottom = mix(0xFF101112, 0xFF33100F, warm);
-                faceTop = mix(0xFF26272B, 0xFF38181B, warm * 0.9f); faceBottom = mix(0xFF1F2024, 0xFF301518, warm * 0.9f);
-                rimTop = mix(0xFF454649, 0xFF6E343A, warm); rimBottom = mix(0xFF404144, 0xFF5C2E33, warm);
+                bodyTop = mix(0xFF151619, 0xFF3A1218, warm); bodyBottom = mix(0xFF101112, 0xFF4A1214, warm);
+                faceTop = mix(0xFF26272B, 0xFF4A1A20, warm); faceBottom = mix(0xFF1F2024, 0xFF3E161B, warm);
+                rimTop = mix(0xFF454649, 0xFF8A3640, warm); rimBottom = mix(0xFF404144, 0xFF74303A, warm);
             }
 
-            // Keycap body: the low wall around the top face
             float bodyRadius = 8f * d;
+            if (accent && !down) {
+                // Soft red light spilling into the gap around shift, enter and ?123
+                for (int k = 3; k >= 1; k--) {
+                    RectF halo = new RectF(base);
+                    halo.inset(-k * 0.8f * d, -k * 0.8f * d);
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(0x1CFF2A3A);
+                    canvas.drawRoundRect(halo, bodyRadius + k * d, bodyRadius + k * d, paint);
+                }
+            }
+            // Keycap body: the low wall around the top face
             fill(canvas, base, bodyRadius, bodyTop, bodyBottom);
             if (!accent && !down) {
                 // Walls fall into shadow towards the outer edges
@@ -497,20 +583,18 @@ public final class MechanicalKeys {
                 // Orange light leaking from under the key, only along the bottom edge
                 paint.setColor(0xFF000000);
                 paint.setShader(new LinearGradient(0, base.top, 0, base.bottom,
-                        new int[] {0x00E02030, 0x00E02030, ((int) (0x4A * warm) << 24) | 0xE02030},
+                        new int[] {0x00FF2A3A, 0x00FF2A3A, ((int) (0x9A * warm) << 24) | 0xFF2A3A},
                         new float[] {0f, 0.7f, 1f}, Shader.TileMode.CLAMP));
                 canvas.drawRoundRect(base, bodyRadius, bodyRadius, paint);
                 paint.setShader(null);
             }
             // Hairline edge of the body
             int edge = accent || down ? 0x30FF9AA4
-                    : ((int) (0x14 + 0x46 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFD02A3A, warm * 1.5f) & 0xFFFFFF);
+                    : ((int) (0x14 + 0x70 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFE02A3A, warm * 1.5f) & 0xFFFFFF);
             stroke(canvas, base, bodyRadius, 0.8f * d, edge, edge);
 
             // Top face: nearly as tall as the body, with a thin wall left at the bottom
-            float side = 0.085f * (unit > 0 ? Math.min(unit, base.width()) : base.width());
-            RectF top = new RectF(base.left + side, base.top + base.height() * 0.015f,
-                    base.right - side, base.bottom - base.height() * 0.118f);
+            RectF top = faceRect(base);
             float round = wide ? Math.min(top.width() * 0.17f, 9f * d) : top.width() * 0.32f;
             fill(canvas, top, round, faceTop, faceBottom);
             // Soft dark spot in the middle of the face (stronger on the accent keys)
