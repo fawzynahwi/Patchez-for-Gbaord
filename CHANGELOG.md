@@ -1,3 +1,10 @@
+## [1.9.7](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.6...v1.9.7) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* continue ([f7b3d1c](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/f7b3d1c45eb72a91b46d4664765dd356f3ea9369))
+* glow and symbol on spacebar ([95d98ab](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/95d98ab8ee38c2b2866ca399eae9e073a8dcd47e))
+
 ## [1.9.6](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.5...v1.9.6) (2026-12-22)
 
 ### 🐛 Bug Fixes
