@@ -117,9 +117,10 @@ public final class MechanicalKeys {
         cap.shift = text.contains("shift");
         cap.enter = text.matches("(?s).*\\b(enter|return|done|go|send|next)\\b.*");
         cap.search = text.contains("search");
-        if (cap.search) cap.enter = true; // the search key takes the orange of the enter key
+        if (cap.search) cap.enter = true; // the search key takes the accent of the enter key
         cap.delete = text.matches("(?s).*\\b(delete|backspace)\\b.*");
         cap.emoji = text.contains("emoji");
+        cap.mode = cap.label.matches("\\?\\d.*|abc"); // ?123 / ABC switch
         cap.symbols = cap.label.matches("\\?\\d.*|abc|=\\\\<|\\d/\\d");
         if (text.contains("language") || text.contains("keyboard")) {
             cap.enter = false;
@@ -228,13 +229,16 @@ public final class MechanicalKeys {
     }
 
     private static final int TEXT = 0xFFCBCCCF;
-    private static final int ORANGE = 0xFFF05F3A;
+    /** Brighter tint of the accent, for icons and labels on dark keys (the red itself is too dim there). */
+    private static final int ORANGE = 0xFFFF3D4D;
+    /** Maximum height of a keycap, as a multiple of a letter key's width. Taller cells are capped. */
+    private static final float MAX_HEIGHT = 1.67f;
 
     private static final class Cap extends Drawable {
         private final View view;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         String label = "";
-        boolean shift, enter, search, delete, emoji, symbols;
+        boolean shift, enter, search, delete, emoji, symbols, mode;
         private boolean watching, shiftOn, iconHidden;
         private boolean down;
         private float heat;
@@ -248,8 +252,15 @@ public final class MechanicalKeys {
             return view.getResources().getDisplayMetrics().density;
         }
 
+        /** Height of the drawn keycap: tall cells (the symbols page) are capped to a regular key's height. */
+        float capHeight() {
+            float cell = view.getHeight();
+            float u = unit > 0 ? unit : Math.min(view.getWidth(), cell);
+            return Math.min(cell, MAX_HEIGHT * u);
+        }
+
         boolean accent() {
-            return shift || enter;
+            return shift || enter || mode;
         }
 
         /** Redraws the shift dot whenever shift or caps lock changes. */
@@ -271,7 +282,7 @@ public final class MechanicalKeys {
         /** Moves the label onto the top face and hides the small symbol hints. */
         void arrange() {
             Integer icon = null;
-            if (shift || enter) icon = 0xFFFFFFFF;
+            if (accent()) icon = 0xFFFFFFFF;
             else if (delete || emoji) icon = ORANGE;
             clean(view, icon);
             // The search key gets a magnifier drawn by the keycap, so Gboard's own icon is hidden
@@ -317,7 +328,9 @@ public final class MechanicalKeys {
             boolean space = view.getWidth() > unit * 2.5f && unit > 0;
             float d = dp();
             float sink = down ? 2 * d : 0;
-            float lift = -view.getHeight() * 0.055f;
+            float cap = capHeight();
+            float lift = -cap * 0.055f;
+            float spare = (view.getHeight() - cap) / 2f;
             for (int i = 0; i < group.getChildCount(); i++) {
                 View child = group.getChildAt(i);
                 if (child instanceof ViewGroup) {
@@ -331,7 +344,7 @@ public final class MechanicalKeys {
                     child.setScaleX(1f);
                     child.setScaleY(1f);
                     child.setTranslationX(-2.5f * d);
-                    child.setTranslationY(2f * d + sink);
+                    child.setTranslationY(2f * d + sink + spare);
                     ((TextView) child).setTextColor(down ? 0xB0FFFFFF : 0x70FFFFFF);
                     continue;
                 }
@@ -346,7 +359,7 @@ public final class MechanicalKeys {
                         child.setScaleY(scale);
                     }
                     int color = TEXT;
-                    if (down || shift || enter) color = 0xFFFFFFFF;
+                    if (down || accent()) color = 0xFFFFFFFF;
                     else if (symbols) color = ORANGE;
                     else if (space) color = 0xFF76767B;
                     text.setTextColor(color);
@@ -373,7 +386,7 @@ public final class MechanicalKeys {
             fade.start();
         }
 
-        /** Warmth from the orange shift and enter keys, falling off smoothly with distance. */
+        /** Warmth from the accent keys (shift, enter, ?123), falling off smoothly with distance. */
         private float ambient(RectF base) {
             if (accent() || unit <= 0) return 0f;
             int[] a = new int[2], b = new int[2];
@@ -441,30 +454,31 @@ public final class MechanicalKeys {
                 if (label.equals("a")) base.left = base.right - unit;
                 if (label.equals("l")) base.right = base.left + unit;
             }
-            base.inset(1.5f * d, 3f * d);
+            float spare = Math.max(0f, (base.height() - capHeight()) / 2f);
+            base.inset(1.5f * d, 3f * d + spare);
             boolean accent = accent();
             boolean wide = unit > 0 && base.width() > unit * 1.3f;
             float warm = accent || down ? 0f : Math.max(heat, ambient(base));
 
-            // Palette. Normal keys are near black, shift and enter are vivid orange,
-            // a pressed key turns deep orange.
+            // Palette. Normal keys are near black, shift, enter and ?123 are the red accent (#BD000F),
+            // a pressed key turns deep red.
             int bodyTop, bodyBottom, faceTop, faceBottom, rimTop, rimBottom;
             if (down) {
-                bodyTop = 0xFFA62E0E; bodyBottom = 0xFF8E230F;
-                faceTop = 0xFFD2421A; faceBottom = 0xFFB2330F;
-                rimTop = 0x50FFA070; rimBottom = 0x38FFA070;
+                bodyTop = 0xFF6E0009; bodyBottom = 0xFF580007;
+                faceTop = 0xFFC00614; faceBottom = 0xFF9A000B;
+                rimTop = 0x50FF7080; rimBottom = 0x38FF7080;
                 if (accent) {
-                    bodyTop = 0xFF8A2810; bodyBottom = 0xFF72200C;
-                    faceTop = 0xFFDB4519; faceBottom = 0xFFC93C14;
+                    bodyTop = 0xFF5A0007; bodyBottom = 0xFF480006;
+                    faceTop = 0xFFAA0010; faceBottom = 0xFF8E000A;
                 }
             } else if (accent) {
-                bodyTop = 0xFF9E2E12; bodyBottom = 0xFF84270D;
-                faceTop = 0xFFFA5222; faceBottom = 0xFFE5451A;
-                rimTop = 0x90FF7A50; rimBottom = 0xB0FF8A66;
+                bodyTop = 0xFF7A000A; bodyBottom = 0xFF620008;
+                faceTop = 0xFFCA0714; faceBottom = 0xFFB0000D;
+                rimTop = 0x90FF5A6A; rimBottom = 0xB0FF7280;
             } else {
-                bodyTop = mix(0xFF151619, 0xFF271612, warm); bodyBottom = mix(0xFF101112, 0xFF2E1710, warm);
-                faceTop = mix(0xFF26272B, 0xFF34251F, warm * 0.9f); faceBottom = mix(0xFF1F2024, 0xFF2D1D1A, warm * 0.9f);
-                rimTop = mix(0xFF454649, 0xFF6A4038, warm); rimBottom = mix(0xFF404144, 0xFF5A3830, warm);
+                bodyTop = mix(0xFF151619, 0xFF2A1013, warm); bodyBottom = mix(0xFF101112, 0xFF33100F, warm);
+                faceTop = mix(0xFF26272B, 0xFF38181B, warm * 0.9f); faceBottom = mix(0xFF1F2024, 0xFF301518, warm * 0.9f);
+                rimTop = mix(0xFF454649, 0xFF6E343A, warm); rimBottom = mix(0xFF404144, 0xFF5C2E33, warm);
             }
 
             // Keycap body: the low wall around the top face
@@ -483,14 +497,14 @@ public final class MechanicalKeys {
                 // Orange light leaking from under the key, only along the bottom edge
                 paint.setColor(0xFF000000);
                 paint.setShader(new LinearGradient(0, base.top, 0, base.bottom,
-                        new int[] {0x00E0602A, 0x00E0602A, ((int) (0x4A * warm) << 24) | 0xE0602A},
+                        new int[] {0x00E02030, 0x00E02030, ((int) (0x4A * warm) << 24) | 0xE02030},
                         new float[] {0f, 0.7f, 1f}, Shader.TileMode.CLAMP));
                 canvas.drawRoundRect(base, bodyRadius, bodyRadius, paint);
                 paint.setShader(null);
             }
             // Hairline edge of the body
-            int edge = accent || down ? 0x30FFB090
-                    : ((int) (0x14 + 0x46 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFD0583A, warm * 1.5f) & 0xFFFFFF);
+            int edge = accent || down ? 0x30FF9AA4
+                    : ((int) (0x14 + 0x46 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFD02A3A, warm * 1.5f) & 0xFFFFFF);
             stroke(canvas, base, bodyRadius, 0.8f * d, edge, edge);
 
             // Top face: nearly as tall as the body, with a thin wall left at the bottom
@@ -499,11 +513,11 @@ public final class MechanicalKeys {
                     base.right - side, base.bottom - base.height() * 0.118f);
             float round = wide ? Math.min(top.width() * 0.17f, 9f * d) : top.width() * 0.32f;
             fill(canvas, top, round, faceTop, faceBottom);
-            // Soft dark spot in the middle of the face (stronger on the orange keys)
+            // Soft dark spot in the middle of the face (stronger on the accent keys)
             paint.setColor(0xFF000000);
             paint.setShader(new RadialGradient(top.centerX(), top.centerY(),
                     Math.max(top.width(), top.height()) * 0.55f,
-                    accent || down ? 0x40A02808 : 0x14000000, 0x00000000, Shader.TileMode.CLAMP));
+                    accent || down ? 0x30500008 : 0x14000000, 0x00000000, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(top, round, round, paint);
             paint.setShader(null);
             // Outline of the face
