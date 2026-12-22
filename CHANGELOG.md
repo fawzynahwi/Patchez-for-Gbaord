@@ -1,3 +1,9 @@
+## [1.9.5](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.4...v1.9.5) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* more fixes ([59c889a](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/59c889adbfe1efaa6bda57e9c375f44b5c35c5bf))
+
 ## [1.9.4](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.3...v1.9.4) (2026-12-22)
 
 ### 🐛 Bug Fixes
