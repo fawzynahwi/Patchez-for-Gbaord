@@ -22,6 +22,7 @@ public class SoundPickerActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setFitsSystemWindows(true);
+        layout.addView(ClickPanel.build(this));
         for (int i = 0; i < KeySounds.NAMES.length; i++) {
             final int slot = i;
             add(layout, "Choose " + KeySounds.NAMES[i] + " sounds", () -> {

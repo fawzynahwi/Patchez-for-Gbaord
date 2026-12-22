@@ -29,11 +29,19 @@ public final class KeySounds {
     private static final Map<String, Integer> IDS = new HashMap<>();
 
     public static void play(AudioManager audio, int effect) {
-        if (!custom(effect, 1f)) audio.playSoundEffect(effect);
+        float gain = ClickControl.soundGain();
+        if (gain <= 0f) return;
+        if (custom(effect, gain)) return;
+        if (gain >= 0.999f) audio.playSoundEffect(effect); else audio.playSoundEffect(effect, gain);
     }
 
     public static void play(AudioManager audio, int effect, float volume) {
-        if (!custom(effect, volume < 0 ? 1f : volume)) audio.playSoundEffect(effect, volume);
+        float gain = ClickControl.soundGain();
+        if (gain <= 0f) return;
+        float level = (volume < 0 ? 1f : volume) * gain;
+        if (custom(effect, level)) return;
+        if (volume < 0 && gain >= 0.999f) audio.playSoundEffect(effect, volume);
+        else audio.playSoundEffect(effect, level);
     }
 
     // Accepted file name prefixes for each slot in NAMES

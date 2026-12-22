@@ -9,7 +9,7 @@ import com.android.tools.smali.dexlib2.Opcode
 @Suppress("unused")
 val mechanicalKeysPatch = bytecodePatch(
     name = "Mechanical keys",
-    description = "Raised keycaps with a press effect, red accent keys and a glow.",
+    description = "Raised keycaps with a smooth press animation, red accent keys and a glow.",
 ) {
     compatibleWith(
         Compatibility(
