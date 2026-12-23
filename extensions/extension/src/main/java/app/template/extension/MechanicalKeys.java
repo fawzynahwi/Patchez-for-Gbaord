@@ -42,6 +42,17 @@ import java.util.WeakHashMap;
 
 @SuppressWarnings("unused")
 public final class MechanicalKeys {
+    // ---------- glow controls: change these numbers, then rebuild ----------
+    /** Red tint on the keys next to red keys. 0 = none, 1 = full. */
+    private static final float NEIGHBOUR_TINT = 0.5f;
+    /** Brightness of the soft light around red keys. 0 = none, 1 = maximum. */
+    private static final float GLOW_STRENGTH = 0.32f;
+    /** How far that light spreads, in dp. */
+    private static final float GLOW_REACH_DP = 10f;
+
+    /** How many rows of recent emoji are shown. */
+    private static final int RECENT_ROWS = 2;
+
     private static final Map<View, Cap> KEYS = new WeakHashMap<>();
 
     public static void attach(View view) {
@@ -232,6 +243,78 @@ public final class MechanicalKeys {
         glow.setBounds(0, 0, root.getWidth(), root.getHeight());
         ((ViewGroup) root).getOverlay().add(glow);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> glow.setBounds(0, 0, r - l, b - t));
+        // The emoji and other pages add their bottom bars later, often without any key being
+        // restyled, so blacken again whenever the layout changes
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> blackenBars(root, root.getWidth()));
+        Context context = view.getContext();
+        root.getViewTreeObserver().addOnPreDrawListener(() -> {
+            blackenNavigationBar(context); // Gboard recolours it when the page changes
+            trimRecentEmoji(root);
+            return true;
+        });
+    }
+
+    // ---------- fewer recent emoji ----------
+
+    private static final java.util.Set<View> TRIMMED =
+            java.util.Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** Hides the recent emoji below the first RECENT_ROWS rows. */
+    private static void trimRecentEmoji(View root) {
+        java.util.Set<View> hide = new java.util.HashSet<>();
+        TextView title = recentTitle(root);
+        if (title != null) {
+            // Climb from the title to the item of the list that also holds the emoji cells
+            View header = title;
+            while (header.getParent() instanceof ViewGroup
+                    && ((ViewGroup) header.getParent()).getChildCount() < 10) {
+                header = (View) header.getParent();
+            }
+            if (header.getParent() instanceof ViewGroup) {
+                ViewGroup list = (ViewGroup) header.getParent();
+                java.util.TreeMap<Integer, java.util.List<View>> rows = new java.util.TreeMap<>();
+                int end = Integer.MAX_VALUE; // top of the next section's title
+                for (int i = 0; i < list.getChildCount(); i++) {
+                    View child = list.getChildAt(i);
+                    if (child == header || child.getTop() < header.getBottom()) continue;
+                    if (child.getWidth() > list.getWidth() / 2) end = Math.min(end, child.getTop());
+                    else rows.computeIfAbsent(child.getTop(), t -> new ArrayList<>()).add(child);
+                }
+                int row = 0;
+                for (java.util.List<View> cells : rows.headMap(end).values()) {
+                    if (row++ >= RECENT_ROWS) hide.addAll(cells);
+                }
+            }
+        }
+        // Only touch what changed; list cells are reused, so bring back the ones no longer hidden
+        for (View v : new ArrayList<>(TRIMMED)) {
+            if (!hide.contains(v)) {
+                v.setVisibility(View.VISIBLE);
+                TRIMMED.remove(v);
+            }
+        }
+        for (View v : hide) {
+            if (v.getVisibility() == View.VISIBLE) {
+                v.setVisibility(View.INVISIBLE);
+                TRIMMED.add(v);
+            }
+        }
+    }
+
+    private static TextView recentTitle(View v) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof TextView) {
+            String text = String.valueOf(((TextView) v).getText()).toLowerCase(Locale.ROOT);
+            return text.startsWith("recent emoji") ? (TextView) v : null;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView found = recentTitle(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static final class Glow extends Drawable {
@@ -258,7 +341,7 @@ public final class MechanicalKeys {
                 body.addRoundRect(r, cap.lastRadius, cap.lastRadius, Path.Direction.CW);
                 canvas.save();
                 canvas.clipOutPath(body);
-                light(canvas, r, cap.lastRadius, 0xFF2A3A, cap.glow, 10f * d);
+                light(canvas, r, cap.lastRadius, 0xFF2A3A, cap.glow, GLOW_REACH_DP * d);
                 canvas.restore();
             }
         }
@@ -526,7 +609,7 @@ public final class MechanicalKeys {
         }
 
         boolean accent() {
-            return shift || enter || mode || delete;
+            return shift || enter;
         }
 
         /** Redraws the shift dot whenever shift or caps lock changes. */
@@ -787,7 +870,7 @@ public final class MechanicalKeys {
                 double r = Math.hypot(dx, dy / 1.5) / (1.25 * unit); // keys are taller than wide
                 best = Math.max(best, Math.min(1f, 1.9f * (float) Math.exp(-r * r)));
             }
-            return best;
+            return best * NEIGHBOUR_TINT;
         }
 
         @Override
@@ -890,7 +973,7 @@ public final class MechanicalKeys {
             // Keycap body: the low wall around the top face
             lastBase.set(base);
             lastRadius = bodyRadius;
-            glow = accent ? 0.32f * (1f - 0.75f * p) : 0f;
+            glow = accent ? GLOW_STRENGTH * (1f - 0.75f * p) : 0f;
             fill(canvas, base, bodyRadius, bodyTop, bodyBottom);
             if (rest > 0f) {
                 // Walls fall into shadow towards the outer edges
@@ -922,7 +1005,7 @@ public final class MechanicalKeys {
             stroke(canvas, top, round, 2.4f * d, scaleAlpha(rimTop, 0.35f), scaleAlpha(rimBottom, 0.35f));
             stroke(canvas, top, round, 0.9f * d, rimTop, rimBottom);
 
-            if (shift) drawLed(canvas, top.right - 9.5f * d, top.top + 9.5f * d, p > 0.5f || shiftOn);
+            if (shift) drawLed(canvas, top.right - 6.5f * d, top.top + 6.5f * d, p > 0.5f || shiftOn);
             if (search) drawMagnifier(canvas, top);
         }
 
