@@ -1,3 +1,9 @@
+## [1.10.8](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.7...v1.10.8) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* eeverse new layout ([df8bdc9](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/df8bdc93b1b1d24d4df144024d3fa617870c935a))
+
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
