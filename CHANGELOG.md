@@ -1,3 +1,9 @@
+## [1.10.10](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.9...v1.10.10) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* fixes tool and language icon ([0568e3a](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/0568e3a5add66efab1845e6ee6a90f74c20e61ba))
+
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
