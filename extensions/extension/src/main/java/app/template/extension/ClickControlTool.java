@@ -80,7 +80,6 @@ public final class ClickControlTool {
                 }
             });
         } catch (Throwable ignored) {
-            android.util.Log.w("ClickControl", "Tool registration failed", ignored);
             // Leave the stock tools untouched if anything here does not match
         }
     }
