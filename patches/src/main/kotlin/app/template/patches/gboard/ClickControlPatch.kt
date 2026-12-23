@@ -110,11 +110,17 @@ val clickControlPatch = bytecodePatch(
             }
             .asReversed()
             .forEach { (index, register) ->
-                include.addInstructions(
+                // Replace the return itself: jumps that target it must run our call too.
+                // Instructions inserted in front of it would be jumped over.
+                include.replaceInstruction(
                     index,
                     "invoke-static/range { v$register .. v$register }, " +
-                        "$TOOL->extendOrderCatalog(Ljava/lang/Object;)Ljava/lang/Object;\n" +
-                        "move-result-object v$register",
+                        "$TOOL->extendOrderCatalog(Ljava/lang/Object;)Ljava/lang/Object;",
+                )
+                include.addInstructions(
+                    index + 1,
+                    "move-result-object v$register\n" +
+                        "return-object v$register",
                 )
             }
 
@@ -123,7 +129,10 @@ val clickControlPatch = bytecodePatch(
         after.implementation!!.instructions.toList()
             .mapIndexedNotNull { i, ins -> i.takeIf { ins.opcode == Opcode.RETURN_VOID } }
             .asReversed()
-            .forEach { index -> after.addInstructions(index, "invoke-static { }, $TOOL->register()V") }
+            .forEach { index ->
+                after.replaceInstruction(index, "invoke-static { }, $TOOL->register()V")
+                after.addInstructions(index + 1, "return-void")
+            }
         after.addInstructions(0, "invoke-static/range { p0 .. p0 }, $TOOL->capture(Ljava/lang/Object;)V")
     }
 }

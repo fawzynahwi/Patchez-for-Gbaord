@@ -259,7 +259,7 @@ public final class MechanicalKeys {
                 body.addRoundRect(r, cap.lastRadius, cap.lastRadius, Path.Direction.CW);
                 canvas.save();
                 canvas.clipOutPath(body);
-                light(canvas, r, cap.lastRadius, 0xFF2A3A, cap.glow, 15f * d);
+                light(canvas, r, cap.lastRadius, 0xFF2A3A, cap.glow, 10f * d);
                 canvas.restore();
             }
         }
@@ -552,7 +552,7 @@ public final class MechanicalKeys {
             else if (delete) icon = 0xFFFFFFFF;
             clean(view, icon);
             // The search key gets a magnifier drawn by the keycap, so Gboard's own icon is hidden
-            boolean ownIcon = search || delete;
+            boolean ownIcon = search;
             if (ownIcon != iconHidden) {
                 iconAlpha(view, ownIcon ? 0f : 1f);
                 iconHidden = ownIcon;
@@ -891,7 +891,7 @@ public final class MechanicalKeys {
             // Keycap body: the low wall around the top face
             lastBase.set(base);
             lastRadius = bodyRadius;
-            glow = accent ? 0.55f * (1f - 0.75f * p) : 0f;
+            glow = accent ? 0.32f * (1f - 0.75f * p) : 0f;
             fill(canvas, base, bodyRadius, bodyTop, bodyBottom);
             if (accent && rest > 0f) {
                 // Wall lit from the face: brighter towards the bottom and in the middle,
@@ -958,35 +958,6 @@ public final class MechanicalKeys {
 
             if (shift) drawLed(canvas, top.right - 9.5f * d, top.top + 9.5f * d, p > 0.5f || shiftOn);
             if (search) drawMagnifier(canvas, top);
-            if (delete) drawBackspace(canvas, top);
-        }
-
-        /** Backspace symbol: a white outlined tag with a cross, centred on the top face. */
-        private void drawBackspace(Canvas canvas, RectF face) {
-            float w = face.width() * 0.44f, h = w * 0.78f;
-            float cx = face.centerX(), cy = face.centerY();
-            float l = cx - w / 2f, r = cx + w / 2f, t = cy - h / 2f, b = cy + h / 2f;
-            float tip = w * 0.30f;
-            Path tag = new Path();
-            tag.moveTo(l, cy);
-            tag.lineTo(l + tip, t);
-            tag.lineTo(r, t);
-            tag.lineTo(r, b);
-            tag.lineTo(l + tip, b);
-            tag.close();
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStrokeWidth(Math.max(1.8f * dp(), w * 0.075f));
-            paint.setColor(0xFFFFFFFF);
-            paint.setPathEffect(new CornerPathEffect(w * 0.08f));
-            canvas.drawPath(tag, paint);
-            paint.setPathEffect(null);
-            float xc = l + tip + (r - l - tip) / 2f, xs = h * 0.2f;
-            canvas.drawLine(xc - xs, cy - xs, xc + xs, cy + xs, paint);
-            canvas.drawLine(xc - xs, cy + xs, xc + xs, cy - xs, paint);
-            paint.setStrokeCap(Paint.Cap.BUTT);
-            paint.setStyle(Paint.Style.FILL);
         }
 
         /** White ring with a handle, centred on the top face. */
