@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-23T21:09:09",
-  "description": "## [1.10.10](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.9...v1.10.10) (2026-12-23)\n\n### 🐛 Bug Fixes\n\n* fixes tool and language icon ([0568e3a](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/0568e3a5add66efab1845e6ee6a90f74c20e61ba))",
-  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.10.10/patches-1.10.10.mpp",
+  "created_at": "2026-12-21T16:29:34",
+  "description": "## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)\n\n### 🐛 Bug Fixes\n\n* glow ([ed790a9](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/ed790a92531ac01b4ccba1cc632133fe5356eac3))",
+  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.9.2/patches-1.9.2.mpp",
   "signature_download_url": "",
-  "version": "1.10.10"
+  "version": "1.9.2"
 }

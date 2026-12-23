@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -21,11 +22,12 @@ public class SoundPickerActivity extends Activity {
         super.onCreate(state);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setFitsSystemWindows(true);
         layout.addView(ClickPanel.build(this));
         for (int i = 0; i < KeySounds.NAMES.length; i++) {
             final int slot = i;
-            add(layout, "Choose " + KeySounds.NAMES[i] + " sounds", () -> {
+            String key = KeySounds.NAMES[i].replace("_up", "");
+            String kind = KeySounds.NAMES[i].endsWith("_up") ? " release" : " press";
+            add(layout, "Choose " + key + kind + " sounds", () -> {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("audio/*")
@@ -37,7 +39,10 @@ public class SoundPickerActivity extends Activity {
             for (String name : KeySounds.NAMES) clear(KeySounds.folder(this, name));
             toast("Reset");
         });
-        setContentView(layout);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFitsSystemWindows(true);
+        scroll.addView(layout);
+        setContentView(scroll);
     }
 
     private void add(LinearLayout layout, String text, Runnable action) {

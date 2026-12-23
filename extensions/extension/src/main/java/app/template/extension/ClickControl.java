@@ -78,6 +78,7 @@ public final class ClickControl {
         try {
             AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             KeySounds.play(audio, AudioManager.FX_KEYPRESS_STANDARD);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(KeySounds::release, 90);
         } catch (Throwable ignored) {
         }
     }
