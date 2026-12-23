@@ -19,11 +19,11 @@ Click the button below, or manually add this repo url to Morphe Manager: https:/
 ## 🩹 Patches list
 
 <!-- PATCHES_START -->
-> **[v1.10.9](https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/tag/v1.10.9)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**3 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/tag/v1.9.2)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**2 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**Gboard**](PATCHES.md#gboard-comgoogleandroidinputmethodlatin) | 3 | — | [`com.google.android.inputmethod.latin`](https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin) |
+| 1 | [**Gboard**](PATCHES.md#gboard-comgoogleandroidinputmethodlatin) | 2 | — | [`com.google.android.inputmethod.latin`](https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin) |
 <!-- PATCHES_END -->
 
 ### 🛠️ Building locally

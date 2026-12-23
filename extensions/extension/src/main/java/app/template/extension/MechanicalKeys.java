@@ -154,14 +154,13 @@ public final class MechanicalKeys {
                 && !cap.delete && !cap.emoji && !cap.mode) {
             cap.enter = true;
         }
+        cap.language = text.contains("language") || text.contains("keyboard");
+        // "Next language" must not count as the action key, or search fields give it the magnifier
+        if (cap.language) cap.enter = cap.search = false;
         if (cap.enter && imeAction(view.getContext()) == EditorInfo.IME_ACTION_SEARCH) cap.search = true;
         if (cap.search) cap.enter = true; // the search key takes the accent of the enter key
         cap.symbols = cap.label.matches("\\?\\d.*|abc|=\\\\<|\\d/\\d");
-        cap.language = text.contains("language") || text.contains("keyboard");
-        if (cap.language) {
-            cap.enter = false;
-            clean(view, TEXT);
-        }
+        if (cap.language) clean(view, TEXT);
         boolean hintIcon = !spaceBar && !all.isEmpty() && hasHintIcon(view, true);
         ensureGlow(view);
         cap.fn = cap.delete || cap.emoji || cap.language || hintIcon;

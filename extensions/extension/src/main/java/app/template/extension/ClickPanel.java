@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
@@ -48,10 +49,22 @@ public final class ClickPanel {
         int[] area = MechanicalKeys.keyArea(anchor);
         if (area == null) return;
         Context context = anchor.getContext();
-        View content = build(context);
+        // A way back to the keys: the panel covers them, so it needs its own close button
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setClickable(true);
+        TextView back = text(context, "\u2190  Keyboard", 17, TEXT);
+        back.setGravity(Gravity.CENTER_VERTICAL);
+        back.setPadding(dp(context, 20), 0, dp(context, 20), 0);
+        content.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 44)));
+        // Scrolls if the keyboard is too short for everything
+        ScrollView scroll = new ScrollView(context);
+        scroll.addView(build(context));
+        content.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         PopupWindow popup = new PopupWindow(content, area[2] - area[0], area[3] - area[1], false);
         popup.setBackgroundDrawable(new ColorDrawable(0xFF000000));
         popup.setClippingEnabled(false);
+        back.setOnClickListener(v -> popup.dismiss());
         popup.setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG);
         anchor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {}

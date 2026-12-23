@@ -1,9 +1,3 @@
-## [1.10.9](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.8...v1.10.9) (2026-12-23)
-
-### 🐛 Bug Fixes
-
-* layout ([9446a51](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/9446a512dca6cbe1a612ba1ce54b7117de58850d))
-
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
