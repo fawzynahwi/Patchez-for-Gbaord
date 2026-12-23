@@ -1,27 +1,3 @@
-## [1.10.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.1...v1.10.2) (2026-12-23)
-
-### 🐛 Bug Fixes
-
-* more changes to layout ([8ecbf7b](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/8ecbf7ba3a0d4caef242b39807cb7f393ea33827))
-
-## [1.10.1](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.0...v1.10.1) (2026-12-23)
-
-### 🐛 Bug Fixes
-
-* fixez ([a3da123](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/a3da12366f6b8dd75867033ec3afde67e4ff1383))
-
-## [1.10.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.8...v1.10.0) (2026-12-22)
-
-### ✨ New Features
-
-* new layout ([67f2859](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/67f28590f856ff7f2275755d5cd5651d08affdb0))
-* new press animations ([98dc114](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/98dc114a62bbae213b3acb06c21e3bfca22e3a53))
-* update ([ec690af](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/ec690afd8607e99d0d6ddd8f4e58fba06af23c05))
-
-### 🐛 Bug Fixes
-
-* fixes ([0afa9f7](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/0afa9f7a27158489205306b19143e564a915d77e))
-
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
