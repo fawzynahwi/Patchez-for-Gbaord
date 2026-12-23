@@ -1,3 +1,9 @@
+## [1.10.6](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.5...v1.10.6) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* new latout ([feb46e2](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/feb46e2d6a379da5fec2e3c0e1bc0a15c3a57383))
+
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes

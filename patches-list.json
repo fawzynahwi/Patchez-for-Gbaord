@@ -1,7 +1,34 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.9.2",
+  "version": "1.10.6",
   "patches": [
+    {
+      "name": "Click control",
+      "description": "Adds a Click control tool to Gboard's toolbar tools for key click volume and vibration. Built for Gboard 18.8.3.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.inputmethod.latin",
+          "name": "Gboard",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": null,
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
       "name": "Custom key sounds",
       "description": "Lets you pick your own keypress sounds.",
@@ -31,7 +58,7 @@
     },
     {
       "name": "Mechanical keys",
-      "description": "Raised keycaps with a press effect, red accent keys and a glow.",
+      "description": "Raised keycaps with a smooth press animation, red accent keys and a glow.",
       "default": true,
       "category": null,
       "compatiblePackages": [
