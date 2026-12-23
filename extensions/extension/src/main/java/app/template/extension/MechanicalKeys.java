@@ -129,6 +129,7 @@ public final class MechanicalKeys {
         cap.enter = text.matches("(?s).*\\b(enter|return|done|go|send|next)\\b.*");
         cap.search = text.contains("search");
         cap.emoji = text.contains("emoji");
+        cap.gaming = allText(view).replaceAll("[^A-Za-z]", "").toLowerCase(Locale.ROOT).matches("[wasd]");
         // Gboard words its descriptions and labels in the keyboard's language, so besides the
         // English descriptions also use where the key sits and what it shows.
         String description = describe(view).toLowerCase(Locale.ROOT);
@@ -259,7 +260,7 @@ public final class MechanicalKeys {
                 body.addRoundRect(r, cap.lastRadius, cap.lastRadius, Path.Direction.CW);
                 canvas.save();
                 canvas.clipOutPath(body);
-                light(canvas, r, cap.lastRadius, 0xFF2A3A, cap.glow, 15f * d);
+                light(canvas, r, cap.lastRadius, 0xFF2A3A, cap.glow, 5f * d);
                 canvas.restore();
             }
         }
@@ -466,7 +467,7 @@ public final class MechanicalKeys {
 
     /** Tag GboardWu gives the logo it adds to the space bar. */
     private static final String SPACEBAR_LOGO_TAG = "gboard-patches:spacebar-logo";
-    private static final int TEXT = 0xFFCBCCCF;
+    private static final int TEXT = 0xFF8E8E90;
     /** Brighter tint of the accent, for icons and labels on dark keys (the red itself is too dim there). */
     private static final int ORANGE = 0xFFFF3D4D;
     /** Maximum height of a keycap, as a multiple of a letter key's width. Taller cells are capped. */
@@ -476,7 +477,7 @@ public final class MechanicalKeys {
         private final View view;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         String label = "";
-        boolean shift, enter, search, delete, emoji, symbols, mode, language;
+        boolean shift, enter, search, delete, emoji, symbols, mode, language, gaming;
         private boolean watching, shiftOn, iconHidden;
         private boolean down;
         /** 0 = resting, 1 = fully pressed. Animated, so the key sinks and rises smoothly. */
@@ -520,13 +521,13 @@ public final class MechanicalKeys {
 
         /** The raised top face inside the body. */
         RectF faceRect(RectF base) {
-            float side = 0.085f * (unit > 0 ? Math.min(unit, base.width()) : base.width());
+            float side = 0.075f * (unit > 0 ? Math.min(unit, base.width()) : base.width());
             return new RectF(base.left + side, base.top + base.height() * 0.015f,
-                    base.right - side, base.bottom - base.height() * 0.13f);
+                    base.right - side, base.bottom - base.height() * 0.18f);
         }
 
         boolean accent() {
-            return shift || enter || mode;
+            return shift || enter || gaming;
         }
 
         /** Redraws the shift dot whenever shift or caps lock changes. */
@@ -548,11 +549,12 @@ public final class MechanicalKeys {
         /** Moves the label onto the top face and hides the small symbol hints. */
         void arrange() {
             Integer icon = null;
-            if (accent()) icon = 0xFFFFFFFF;
+            if (shift) icon = 0xFFFFFFFF;
+            else if (enter) icon = 0xFF1A0C0C;
             else if (delete) icon = 0xFFFFFFFF;
             clean(view, icon);
             // The search key gets a magnifier drawn by the keycap, so Gboard's own icon is hidden
-            boolean ownIcon = search || delete;
+            boolean ownIcon = search;
             if (ownIcon != iconHidden) {
                 iconAlpha(view, ownIcon ? 0f : 1f);
                 iconHidden = ownIcon;
@@ -636,8 +638,9 @@ public final class MechanicalKeys {
                         child.setScaleY(scale);
                     }
                     int color = TEXT;
-                    if (accent()) color = 0xFFFFFFFF;
-                    else if (symbols) color = ORANGE;
+                    if (mode) color = 0xFFFFFFFF;
+                    else if (accent()) color = 0xFF1A0C0C;
+                    else if (symbols) color = 0xFFFFFFFF;
                     else if (space) color = 0xFF76767B;
                     // Letters turn white as the key goes down
                     text.setTextColor(mix(color, 0xFFFFFFFF, press));
@@ -853,16 +856,12 @@ public final class MechanicalKeys {
             // a touch lighter and cooler, shift, enter and ?123 are the red accent (#BD000F).
             int bodyTop, bodyBottom, faceTop, faceBottom, rimTop, rimBottom;
             if (accent) {
-                bodyTop = 0xFF8E000C; bodyBottom = 0xFFA9000F;
-                faceTop = 0xFFCA0714; faceBottom = 0xFFB0000D;
-                rimTop = 0x90FF5A6A; rimBottom = 0xB0FF7280;
+                bodyTop = 0xFF85191D; bodyBottom = 0xFF951D20;
+                faceTop = 0xFFC4282E; faceBottom = 0xFFAE252A;
+                rimTop = 0xB0E0393F; rimBottom = 0xC0E0444A;
             } else {
-                int bt = 0xFF151619, bb = 0xFF101112, ft = 0xFF26272B, fb = 0xFF1F2024;
-                int rt = 0xFF454649, rb = 0xFF404144;
-                if (fn) {
-                    bt = 0xFF1C1D20; bb = 0xFF151719; ft = 0xFF34363A; fb = 0xFF282A2E;
-                    rt = 0xFF4E5054; rb = 0xFF45474B;
-                }
+                int bt = 0xFF141414, bb = 0xFF101010, ft = 0xFF262626, fb = 0xFF1E1E1E;
+                int rt = 0xFF3C3C3C, rb = 0xFF383838;
                 bodyTop = mix(bt, 0xFF2C1014, warm); bodyBottom = mix(bb, 0xFF38100F, warm);
                 faceTop = mix(ft, 0xFF3A191E, warm); faceBottom = mix(fb, 0xFF31151A, warm);
                 rimTop = mix(rt, 0xFF73363E, warm); rimBottom = mix(rb, 0xFF5F2E36, warm);
@@ -887,11 +886,11 @@ public final class MechanicalKeys {
             RectF top = faceRect(restBase);
             top.offset(0f, SINK_DP * d * travel);
 
-            float bodyRadius = 8f * d;
+            float bodyRadius = 9f * d;
             // Keycap body: the low wall around the top face
             lastBase.set(base);
             lastRadius = bodyRadius;
-            glow = accent ? 0.55f * (1f - 0.75f * p) : 0f;
+            glow = accent ? 0.18f * (1f - 0.75f * p) : 0f;
             fill(canvas, base, bodyRadius, bodyTop, bodyBottom);
             if (accent && rest > 0f) {
                 // Wall lit from the face: brighter towards the bottom and in the middle,
@@ -923,7 +922,7 @@ public final class MechanicalKeys {
             stroke(canvas, base, bodyRadius, 0.8f * d, edge, edge);
 
             // Top face: nearly as tall as the body, with a thin wall left at the bottom
-            float round = wide ? Math.min(top.width() * 0.17f, 9f * d) : top.width() * 0.32f;
+            float round = wide ? Math.min(top.width() * 0.17f, 9f * d) : top.width() * 0.24f;
             fill(canvas, top, round, faceTop, faceBottom);
             // Soft dark spot in the middle of the face (stronger on the lit keys)
             paint.setColor(0xFF000000);
@@ -958,35 +957,6 @@ public final class MechanicalKeys {
 
             if (shift) drawLed(canvas, top.right - 9.5f * d, top.top + 9.5f * d, p > 0.5f || shiftOn);
             if (search) drawMagnifier(canvas, top);
-            if (delete) drawBackspace(canvas, top);
-        }
-
-        /** Backspace symbol: a white outlined tag with a cross, centred on the top face. */
-        private void drawBackspace(Canvas canvas, RectF face) {
-            float w = face.width() * 0.44f, h = w * 0.78f;
-            float cx = face.centerX(), cy = face.centerY();
-            float l = cx - w / 2f, r = cx + w / 2f, t = cy - h / 2f, b = cy + h / 2f;
-            float tip = w * 0.30f;
-            Path tag = new Path();
-            tag.moveTo(l, cy);
-            tag.lineTo(l + tip, t);
-            tag.lineTo(r, t);
-            tag.lineTo(r, b);
-            tag.lineTo(l + tip, b);
-            tag.close();
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStrokeWidth(Math.max(1.8f * dp(), w * 0.075f));
-            paint.setColor(0xFFFFFFFF);
-            paint.setPathEffect(new CornerPathEffect(w * 0.08f));
-            canvas.drawPath(tag, paint);
-            paint.setPathEffect(null);
-            float xc = l + tip + (r - l - tip) / 2f, xs = h * 0.2f;
-            canvas.drawLine(xc - xs, cy - xs, xc + xs, cy + xs, paint);
-            canvas.drawLine(xc - xs, cy + xs, xc + xs, cy - xs, paint);
-            paint.setStrokeCap(Paint.Cap.BUTT);
-            paint.setStyle(Paint.Style.FILL);
         }
 
         /** White ring with a handle, centred on the top face. */

@@ -7,7 +7,6 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
@@ -15,10 +14,6 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val CONTROL = "Lapp/template/extension/ClickControl;"
 private const val TOOL = "Lapp/template/extension/ClickControlTool;"
-
-// GboardWu's runtime that builds Gboard's toolbar tool list and controller
-private const val WU_ACCESS_POINTS =
-    "Ldev/jason/gboardpatches/extension/accesspoint/GboardAccessPointContributionsRuntime;"
 
 /** The vibration calls Gboard makes for key presses, and what to call instead. */
 private fun Instruction.hapticTarget(): String? {
@@ -42,7 +37,7 @@ private fun Instruction.hapticTarget(): String? {
 val clickControlPatch = bytecodePatch(
     name = "Click control",
     description = "Adds a Click control tool to Gboard's toolbar tools for key click volume and " +
-        "vibration. Needs GboardWu's access point support for the toolbar tool.",
+        "vibration. Built for Gboard 18.8.3.",
 ) {
     compatibleWith(
         Compatibility(
@@ -89,41 +84,37 @@ val clickControlPatch = bytecodePatch(
                 }
             }
         }
-    }
 
-    // After every patch has run, so GboardWu's classes are there whatever order they were applied in
-    finalize {
-        var wuPresent = false
-        classDefForEach { if (it.type == WU_ACCESS_POINTS) wuPresent = true }
-        if (!wuPresent) {
-            println("Click control: GboardWu's access point support was not found, so the toolbar tool is not added. " +
-                "Volume and vibration control are still in the Gboard sounds screen.")
-            return@finalize
+        // Toolbar tool: hook Gboard directly, so GboardWu is not needed
+        // The tool list: p3 is the catalog of tool names
+        val factory = mutableClassDefBy("Lmwr;").methods.first {
+            it.name == "m" && it.returnType == "Lmwr;" && it.parameterTypes.size == 5
         }
-        val runtime = mutableClassDefBy(WU_ACCESS_POINTS)
+        factory.addInstructions(
+            0,
+            """
+                invoke-static/range { p3 .. p3 }, $TOOL->extendOrderCatalog(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object p3
+                check-cast p3, Lxaf;
+            """,
+        )
 
-        // The tool list: add our tool before it is returned
-        val include = runtime.methods.first { it.name == "includeOrderCatalog" }
-        include.implementation!!.instructions.toList()
-            .mapIndexedNotNull { i, ins ->
-                if (ins.opcode == Opcode.RETURN_OBJECT) i to (ins as OneRegisterInstruction).registerA else null
-            }
-            .asReversed()
-            .forEach { (index, register) ->
-                include.addInstructions(
-                    index,
-                    "invoke-static/range { v$register .. v$register }, " +
-                        "$TOOL->extendOrderCatalog(Ljava/lang/Object;)Ljava/lang/Object;\n" +
-                        "move-result-object v$register",
-                )
-            }
-
-        // The controller: remember it on the way in, register our tool once it is built
-        val after = runtime.methods.first { it.name == "afterControllerCreated" }
-        after.implementation!!.instructions.toList()
+        // The controller: register our tool once its constructor has finished
+        val constructor = mutableClassDefBy("Lmyf;").methods.first {
+            it.name == "<init>" &&
+                it.parameterTypes.map { type -> type.toString() } == listOf("Landroid/content/Context;", "Lmzl;")
+        }
+        constructor.implementation!!.instructions.toList()
             .mapIndexedNotNull { i, ins -> i.takeIf { ins.opcode == Opcode.RETURN_VOID } }
             .asReversed()
-            .forEach { index -> after.addInstructions(index, "invoke-static { }, $TOOL->register()V") }
-        after.addInstructions(0, "invoke-static/range { p0 .. p0 }, $TOOL->capture(Ljava/lang/Object;)V")
+            .forEach { index ->
+                constructor.addInstructions(
+                    index,
+                    """
+                        invoke-static/range { p0 .. p0 }, $TOOL->capture(Ljava/lang/Object;)V
+                        invoke-static { }, $TOOL->register()V
+                    """,
+                )
+            }
     }
 }
