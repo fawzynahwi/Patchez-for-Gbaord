@@ -8,6 +8,10 @@ import android.content.ContextWrapper;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.CornerPathEffect;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
@@ -17,6 +21,7 @@ import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.view.View;
@@ -158,6 +163,7 @@ public final class MechanicalKeys {
             clean(view, TEXT);
         }
         boolean hintIcon = !spaceBar && !all.isEmpty() && hasHintIcon(view, true);
+        ensureGlow(view);
         cap.fn = cap.delete || cap.emoji || cap.language || hintIcon;
         if (cap.accent() != wasAccent) redrawAll();
         if (cap.shift) cap.watchShift();
@@ -195,6 +201,114 @@ public final class MechanicalKeys {
             if (child.getBackground() != null) child.setBackground(null);
             clean(child, iconColor);
         }
+    }
+
+    // ---------- soft light around the accent keys ----------
+
+    private static final Map<View, Glow> GLOWS = new WeakHashMap<>();
+    private static Bitmap noise;
+
+    /** Fine grain for the keycap faces: faint light and dark speckles that average out to nothing. */
+    private static BitmapShader grain() {
+        if (noise == null) {
+            int size = 96;
+            noise = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            java.util.Random random = new java.util.Random(7);
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    int a = random.nextInt(26);
+                    noise.setPixel(x, y, random.nextBoolean() ? (a << 24) | 0xFFFFFF : a << 24);
+                }
+            }
+        }
+        return new BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+    }
+
+    /** Puts the light layer on top of the whole keyboard, so it also falls on the neighbouring keys. */
+    private static void ensureGlow(View view) {
+        View root = view.getRootView();
+        if (!(root instanceof ViewGroup) || GLOWS.containsKey(root)) return;
+        Glow glow = new Glow(root);
+        GLOWS.put(root, glow);
+        glow.setBounds(0, 0, root.getWidth(), root.getHeight());
+        ((ViewGroup) root).getOverlay().add(glow);
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> glow.setBounds(0, 0, r - l, b - t));
+    }
+
+    private static final class Glow extends Drawable {
+        private final View root;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Glow(View root) {
+            this.root = root;
+            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            float d = root.getResources().getDisplayMetrics().density;
+            int[] rootAt = new int[2], at = new int[2];
+            root.getLocationOnScreen(rootAt);
+            for (Cap cap : new ArrayList<>(KEYS.values())) {
+                if (cap == null || cap.glow <= 0.01f || !cap.view.isShown()) continue;
+                cap.view.getLocationOnScreen(at);
+                RectF r = new RectF(cap.lastBase);
+                r.offset(at[0] - rootAt[0], at[1] - rootAt[1]);
+                // Only outside the key itself, so the light never washes over the keycap
+                Path body = new Path();
+                body.addRoundRect(r, cap.lastRadius, cap.lastRadius, Path.Direction.CW);
+                canvas.save();
+                canvas.clipOutPath(body);
+                light(canvas, r, cap.lastRadius, 0xFF2A3A, cap.glow, 15f * d);
+                canvas.restore();
+            }
+        }
+
+        /** A soft falloff of light outside a rounded rectangle: gradients along the edges and round corners. */
+        private void light(Canvas canvas, RectF r, float radius, int rgb, float strength, float reach) {
+            int a = (int) (255 * strength);
+            int[] colors = {(a << 24) | rgb, ((int) (a * 0.38f) << 24) | rgb, rgb};
+            float[] stops = {0f, 0.38f, 1f};
+            // Edges, fading away from the key
+            vertical(canvas, new RectF(r.left + radius, r.top - reach, r.right - radius, r.top), r.top, colors, stops);
+            vertical(canvas, new RectF(r.left + radius, r.bottom, r.right - radius, r.bottom + reach), r.bottom, colors, stops);
+            horizontal(canvas, new RectF(r.left - reach, r.top + radius, r.left, r.bottom - radius), r.left, colors, stops);
+            horizontal(canvas, new RectF(r.right, r.top + radius, r.right + reach, r.bottom - radius), r.right, colors, stops);
+            // Corners
+            corner(canvas, r.left + radius, r.top + radius, radius, reach, colors, -1, -1);
+            corner(canvas, r.right - radius, r.top + radius, radius, reach, colors, 1, -1);
+            corner(canvas, r.left + radius, r.bottom - radius, radius, reach, colors, -1, 1);
+            corner(canvas, r.right - radius, r.bottom - radius, radius, reach, colors, 1, 1);
+        }
+
+        private void vertical(Canvas c, RectF area, float from, int[] colors, float[] stops) {
+            float to = area.top < from ? area.top : area.bottom;
+            paint.setShader(new LinearGradient(0, from, 0, to, colors, stops, Shader.TileMode.CLAMP));
+            c.drawRect(area, paint);
+        }
+
+        private void horizontal(Canvas c, RectF area, float from, int[] colors, float[] stops) {
+            float to = area.left < from ? area.left : area.right;
+            paint.setShader(new LinearGradient(from, 0, to, 0, colors, stops, Shader.TileMode.CLAMP));
+            c.drawRect(area, paint);
+        }
+
+        private void corner(Canvas c, float cx, float cy, float radius, float reach, int[] colors, int sx, int sy) {
+            float outer = radius + reach;
+            float inner = radius / outer;
+            // The falloff starts at the key's own corner, not at the arc centre
+            float[] stops = {inner, inner + (1f - inner) * 0.38f, 1f};
+            paint.setShader(new RadialGradient(cx, cy, outer, colors, stops, Shader.TileMode.CLAMP));
+            c.save();
+            c.clipRect(sx < 0 ? cx - outer : cx, sy < 0 ? cy - outer : cy,
+                    sx < 0 ? cx : cx + outer, sy < 0 ? cy : cy + outer);
+            c.drawRect(cx - outer, cy - outer, cx + outer, cy + outer, paint);
+            c.restore();
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter filter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     /** Any key that is currently on screen, used to find the keyboard window. */
@@ -302,6 +416,10 @@ public final class MechanicalKeys {
                 | ((int) (gr + (gb - gr) * t) << 8) | (int) (br + (bb - br) * t);
     }
 
+    private static int scaleAlpha(int color, float factor) {
+        return ((int) ((color >>> 24) * factor) << 24) | (color & 0xFFFFFF);
+    }
+
     private static int mixAlpha(int a, int b, float t) {
         return mix(a, b, t);
     }
@@ -365,6 +483,10 @@ public final class MechanicalKeys {
         private float press;
         private ValueAnimator pressAnim;
         boolean fn;
+        /** Where the keycap body was last drawn and how strongly it lights its surroundings. */
+        final RectF lastBase = new RectF();
+        float lastRadius;
+        float glow;
         private float heat;
         private ValueAnimator fade;
 
@@ -400,7 +522,7 @@ public final class MechanicalKeys {
         RectF faceRect(RectF base) {
             float side = 0.085f * (unit > 0 ? Math.min(unit, base.width()) : base.width());
             return new RectF(base.left + side, base.top + base.height() * 0.015f,
-                    base.right - side, base.bottom - base.height() * 0.118f);
+                    base.right - side, base.bottom - base.height() * 0.13f);
         }
 
         boolean accent() {
@@ -430,9 +552,10 @@ public final class MechanicalKeys {
             else if (delete) icon = 0xFFFFFFFF;
             clean(view, icon);
             // The search key gets a magnifier drawn by the keycap, so Gboard's own icon is hidden
-            if (search != iconHidden) {
-                iconAlpha(view, search ? 0f : 1f);
-                iconHidden = search;
+            boolean ownIcon = search || delete;
+            if (ownIcon != iconHidden) {
+                iconAlpha(view, ownIcon ? 0f : 1f);
+                iconHidden = ownIcon;
             }
             // Lets the glow of a pressed key spill past its edges
             Object parent = view.getParent();
@@ -661,10 +784,17 @@ public final class MechanicalKeys {
                 other.view.getLocationOnScreen(b);
                 double dx = cx - b[0] - other.view.getWidth() / 2f;
                 double dy = cy - b[1] - other.view.getHeight() / 2f;
-                double r = Math.hypot(dx, dy) / (1.6 * unit);
+                double r = Math.hypot(dx, dy) / (1.15 * unit);
                 best = Math.max(best, (float) Math.exp(-r * r));
             }
             return best;
+        }
+
+        @Override
+        public void invalidateSelf() {
+            super.invalidateSelf();
+            Glow g = GLOWS.get(view.getRootView());
+            if (g != null) g.invalidateSelf();
         }
 
         @Override
@@ -758,20 +888,10 @@ public final class MechanicalKeys {
             top.offset(0f, SINK_DP * d * travel);
 
             float bodyRadius = 8f * d;
-            if (accent && rest > 0f) {
-                // Soft red light spilling into the gap around the key, fading with distance
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1.1f * d);
-                for (int k = 6; k >= 1; k--) {
-                    float f = 1f - k / 7f;
-                    RectF halo = new RectF(base);
-                    halo.inset(-k * 0.9f * d, -k * 0.9f * d);
-                    paint.setColor(((int) (0x2A * f * f * rest) << 24) | 0xFF2A3A);
-                    canvas.drawRoundRect(halo, bodyRadius + k * 0.9f * d, bodyRadius + k * 0.9f * d, paint);
-                }
-                paint.setStyle(Paint.Style.FILL);
-            }
             // Keycap body: the low wall around the top face
+            lastBase.set(base);
+            lastRadius = bodyRadius;
+            glow = accent ? 0.55f * (1f - 0.75f * p) : 0f;
             fill(canvas, base, bodyRadius, bodyTop, bodyBottom);
             if (accent && rest > 0f) {
                 // Wall lit from the face: brighter towards the bottom and in the middle,
@@ -796,18 +916,9 @@ public final class MechanicalKeys {
                 canvas.drawRoundRect(base, bodyRadius, bodyRadius, paint);
                 paint.setShader(null);
             }
-            if (warm > 0f) {
-                // Red light leaking from under the key, only along the bottom edge
-                paint.setColor(0xFF000000);
-                paint.setShader(new LinearGradient(0, base.top, 0, base.bottom,
-                        new int[] {0x00FF2A3A, 0x00FF2A3A, ((int) (0x48 * warm) << 24) | 0xFF2A3A},
-                        new float[] {0f, 0.7f, 1f}, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(base, bodyRadius, bodyRadius, paint);
-                paint.setShader(null);
-            }
             // Hairline edge of the body
             int edge = accent ? mixAlpha(0x30FF9AA4, 0x30FF9AA4, p)
-                    : mix(((int) (0x14 + 0x44 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFE02A3A, warm * 1.5f) & 0xFFFFFF),
+                    : mix(((int) (0x0A + 0x44 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFE02A3A, warm * 1.5f) & 0xFFFFFF),
                             0x30FF9AA4, p);
             stroke(canvas, base, bodyRadius, 0.8f * d, edge, edge);
 
@@ -818,7 +929,7 @@ public final class MechanicalKeys {
             paint.setColor(0xFF000000);
             paint.setShader(new RadialGradient(top.centerX(), top.centerY(),
                     Math.max(top.width(), top.height()) * 0.55f,
-                    mix(accent ? 0x30500008 : 0x14000000, 0x30500008, p), 0x00000000, Shader.TileMode.CLAMP));
+                    mix(accent ? 0x30500008 : 0x0C000000, 0x30500008, p), 0x00000000, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(top, round, round, paint);
             paint.setShader(null);
             if (p > 0f) {
@@ -837,11 +948,45 @@ public final class MechanicalKeys {
                 canvas.drawRoundRect(top, round, round, paint);
                 paint.setShader(null);
             }
-            // Outline of the face
-            stroke(canvas, top, round, 0.8f * d, rimTop, rimBottom);
+            // Fine grain, like a textured keycap
+            paint.setShader(grain());
+            canvas.drawRoundRect(top, round, round, paint);
+            paint.setShader(null);
+            // Outline of the face: a wide soft edge under a thin bright one
+            stroke(canvas, top, round, 2.4f * d, scaleAlpha(rimTop, 0.35f), scaleAlpha(rimBottom, 0.35f));
+            stroke(canvas, top, round, 0.9f * d, rimTop, rimBottom);
 
             if (shift) drawLed(canvas, top.right - 9.5f * d, top.top + 9.5f * d, p > 0.5f || shiftOn);
             if (search) drawMagnifier(canvas, top);
+            if (delete) drawBackspace(canvas, top);
+        }
+
+        /** Backspace symbol: a white outlined tag with a cross, centred on the top face. */
+        private void drawBackspace(Canvas canvas, RectF face) {
+            float w = face.width() * 0.44f, h = w * 0.78f;
+            float cx = face.centerX(), cy = face.centerY();
+            float l = cx - w / 2f, r = cx + w / 2f, t = cy - h / 2f, b = cy + h / 2f;
+            float tip = w * 0.30f;
+            Path tag = new Path();
+            tag.moveTo(l, cy);
+            tag.lineTo(l + tip, t);
+            tag.lineTo(r, t);
+            tag.lineTo(r, b);
+            tag.lineTo(l + tip, b);
+            tag.close();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(Math.max(1.8f * dp(), w * 0.075f));
+            paint.setColor(0xFFFFFFFF);
+            paint.setPathEffect(new CornerPathEffect(w * 0.08f));
+            canvas.drawPath(tag, paint);
+            paint.setPathEffect(null);
+            float xc = l + tip + (r - l - tip) / 2f, xs = h * 0.2f;
+            canvas.drawLine(xc - xs, cy - xs, xc + xs, cy + xs, paint);
+            canvas.drawLine(xc - xs, cy + xs, xc + xs, cy - xs, paint);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setStyle(Paint.Style.FILL);
         }
 
         /** White ring with a handle, centred on the top face. */
