@@ -1,3 +1,9 @@
+## [1.10.5](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.10.4...v1.10.5) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* more trmp layput ([7487acf](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/7487acf39bb1952a3428920be3a0eae4a776b54e))
+
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
