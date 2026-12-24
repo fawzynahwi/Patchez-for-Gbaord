@@ -123,9 +123,9 @@ public final class KeySounds {
 
     /** Called when a key goes up. */
     static synchronized void release() {
-        Pending press = PENDING.pollFirst();
+        Pending press = PENDING.pollLast();
         // Forget presses whose release never arrived
-        while (press != null && System.currentTimeMillis() - press.at > 10_000) press = PENDING.pollFirst();
+        while (press != null && System.currentTimeMillis() - press.at > 10_000) press = PENDING.pollLast();
         if (press == null) return;
         Context context = ClickControl.app();
         if (context == null) return;

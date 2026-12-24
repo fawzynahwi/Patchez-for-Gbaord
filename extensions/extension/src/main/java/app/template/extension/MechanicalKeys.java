@@ -47,11 +47,10 @@ public final class MechanicalKeys {
     private static final float NEIGHBOUR_TINT = 0.5f;
     /** Brightness of the soft light around red keys. 0 = none, 1 = maximum. */
     private static final float GLOW_STRENGTH = 0.32f;
+    /** A key held this long is treated as a long press. */
+    private static final int HOLD_MS = 200;
     /** How far that light spreads, in dp. */
     private static final float GLOW_REACH_DP = 10f;
-
-    /** How many rows of recent emoji are shown. */
-    private static final int RECENT_ROWS = 2;
 
     private static final Map<View, Cap> KEYS = new WeakHashMap<>();
 
@@ -75,6 +74,50 @@ public final class MechanicalKeys {
                 return true;
             }
         });
+    }
+
+    /**
+     * The bottom bar holds only two keys (ABC and backspace). A row of a real keyboard holds more,
+     * so look at the closest container that has at least two keys.
+     */
+    private static boolean inBottomBar(View view) {
+        for (Object p = view.getParent(); p instanceof ViewGroup; p = ((View) p).getParent()) {
+            int keys = countKeys((ViewGroup) p);
+            if (keys >= 2) return keys == 2;
+        }
+        return true;
+    }
+
+    private static int countKeys(View v) {
+        if (v.getVisibility() != View.VISIBLE) return 0;
+        if (KEYS.containsKey(v)) return 1;
+        int keys = 0;
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) keys += countKeys(group.getChildAt(i));
+        }
+        return keys;
+    }
+
+    private static boolean popupsDisabled;
+
+    /**
+     * Turns Gboard's own "popup on keypress" option off. Long-press menus are a separate thing
+     * and keep working.
+     */
+    private static void disableKeyPopups(Context context) {
+        if (popupsDisabled) return;
+        popupsDisabled = true;
+        String file = context.getPackageName() + "_preferences";
+        // Gboard may keep its settings in either storage area, so set both
+        for (int area = 0; area < 2; area++) {
+            try {
+                Context storage = area == 0 ? context : context.createDeviceProtectedStorageContext();
+                storage.getSharedPreferences(file, Context.MODE_PRIVATE)
+                        .edit().putBoolean("enable_popup_on_keypress", false).apply();
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     /** Recolours Gboard's own panels to pure black, keeping their shape. */
@@ -123,6 +166,9 @@ public final class MechanicalKeys {
     private static int unit;
 
     private static void style(View view) {
+        // The bar under the emoji, GIF and sticker pages keeps Gboard's own look
+        if (inBottomBar(view)) return;
+        disableKeyPopups(view.getContext());
         blacken(view);
         blackenNavigationBar(view.getContext());
         View root = view.getRootView();
@@ -249,72 +295,8 @@ public final class MechanicalKeys {
         Context context = view.getContext();
         root.getViewTreeObserver().addOnPreDrawListener(() -> {
             blackenNavigationBar(context); // Gboard recolours it when the page changes
-            trimRecentEmoji(root);
             return true;
         });
-    }
-
-    // ---------- fewer recent emoji ----------
-
-    private static final java.util.Set<View> TRIMMED =
-            java.util.Collections.newSetFromMap(new WeakHashMap<>());
-
-    /** Hides the recent emoji below the first RECENT_ROWS rows. */
-    private static void trimRecentEmoji(View root) {
-        java.util.Set<View> hide = new java.util.HashSet<>();
-        TextView title = recentTitle(root);
-        if (title != null) {
-            // Climb from the title to the item of the list that also holds the emoji cells
-            View header = title;
-            while (header.getParent() instanceof ViewGroup
-                    && ((ViewGroup) header.getParent()).getChildCount() < 10) {
-                header = (View) header.getParent();
-            }
-            if (header.getParent() instanceof ViewGroup) {
-                ViewGroup list = (ViewGroup) header.getParent();
-                java.util.TreeMap<Integer, java.util.List<View>> rows = new java.util.TreeMap<>();
-                int end = Integer.MAX_VALUE; // top of the next section's title
-                for (int i = 0; i < list.getChildCount(); i++) {
-                    View child = list.getChildAt(i);
-                    if (child == header || child.getTop() < header.getBottom()) continue;
-                    if (child.getWidth() > list.getWidth() / 2) end = Math.min(end, child.getTop());
-                    else rows.computeIfAbsent(child.getTop(), t -> new ArrayList<>()).add(child);
-                }
-                int row = 0;
-                for (java.util.List<View> cells : rows.headMap(end).values()) {
-                    if (row++ >= RECENT_ROWS) hide.addAll(cells);
-                }
-            }
-        }
-        // Only touch what changed; list cells are reused, so bring back the ones no longer hidden
-        for (View v : new ArrayList<>(TRIMMED)) {
-            if (!hide.contains(v)) {
-                v.setVisibility(View.VISIBLE);
-                TRIMMED.remove(v);
-            }
-        }
-        for (View v : hide) {
-            if (v.getVisibility() == View.VISIBLE) {
-                v.setVisibility(View.INVISIBLE);
-                TRIMMED.add(v);
-            }
-        }
-    }
-
-    private static TextView recentTitle(View v) {
-        if (v.getVisibility() != View.VISIBLE) return null;
-        if (v instanceof TextView) {
-            String text = String.valueOf(((TextView) v).getText()).toLowerCase(Locale.ROOT);
-            return text.startsWith("recent emoji") ? (TextView) v : null;
-        }
-        if (v instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) v;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                TextView found = recentTitle(group.getChildAt(i));
-                if (found != null) return found;
-            }
-        }
-        return null;
     }
 
     private static final class Glow extends Drawable {
@@ -331,6 +313,12 @@ public final class MechanicalKeys {
             float d = root.getResources().getDisplayMetrics().density;
             int[] rootAt = new int[2], at = new int[2];
             root.getLocationOnScreen(rootAt);
+            // This layer is drawn over everything, including the long-press menu, so while
+            // a key is held the light is switched off to keep it from showing through
+            long now = android.os.SystemClock.uptimeMillis();
+            for (Cap cap : new ArrayList<>(KEYS.values())) {
+                if (cap != null && cap.down && cap.view.isShown() && now - cap.downAt >= HOLD_MS) return;
+            }
             for (Cap cap : new ArrayList<>(KEYS.values())) {
                 if (cap == null || cap.glow <= 0.01f || !cap.view.isShown()) continue;
                 cap.view.getLocationOnScreen(at);
@@ -562,6 +550,7 @@ public final class MechanicalKeys {
         boolean shift, enter, search, delete, emoji, symbols, mode, language;
         private boolean watching, shiftOn, iconHidden;
         private boolean down;
+        private long downAt;
         /** 0 = resting, 1 = fully pressed. Animated, so the key sinks and rises smoothly. */
         private float press;
         private ValueAnimator pressAnim;
@@ -893,6 +882,8 @@ public final class MechanicalKeys {
             down = pressed;
             animatePress(pressed);
             if (down) {
+                downAt = android.os.SystemClock.uptimeMillis();
+                view.postDelayed(this::invalidateSelf, HOLD_MS + 10); // redraw once it counts as held
                 if (fade != null) fade.cancel();
                 heat = 0f;
                 glowNeighbours(view);
