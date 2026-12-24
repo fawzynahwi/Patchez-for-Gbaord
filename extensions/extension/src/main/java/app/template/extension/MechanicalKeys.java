@@ -725,6 +725,11 @@ public final class MechanicalKeys {
         String label = "";
         boolean shift, enter, search, delete, emoji, symbols, mode, language;
         private boolean watching, shiftOn;
+        /** Plumpy icon drawn on this key instead of Gboard's, or null. */
+        private String own;
+        /** The comma key: emoji icon in the top half, comma in the bottom half. */
+        private boolean stacked;
+        private boolean hidden;
         private boolean down;
         private long downAt;
         /** 0 = resting, 1 = fully pressed. Animated, so the key sinks and rises smoothly. */
@@ -811,6 +816,83 @@ public final class MechanicalKeys {
                 ((ViewGroup) view).setClipChildren(false);
                 place((ViewGroup) view, largestText(view));
             }
+            chooseIcon();
+        }
+
+        private void chooseIcon() {
+            stacked = (label.equals(",") || label.equals("\u060c")) && hasHintIcon(view, true);
+            String next = null;
+            if (stacked || (emoji && label.isEmpty())) next = "emoji";
+            else if (shift) next = "shift_off";
+            else if (delete) next = "del";
+            else if (enter) next = actionIcon();
+            boolean change = next == null ? own != null : !next.equals(own);
+            own = next;
+            // place() has just shown the text again, so hide on every pass
+            if (own != null || hidden) {
+                hide(view, own != null);
+                hidden = own != null;
+            }
+            if (change) invalidateSelf();
+        }
+
+        private String actionIcon() {
+            if (search) return "search";
+            switch (imeAction(view.getContext())) {
+                case EditorInfo.IME_ACTION_SEARCH: return "search";
+                case EditorInfo.IME_ACTION_SEND: return "send";
+                case EditorInfo.IME_ACTION_GO: return "go";
+                case EditorInfo.IME_ACTION_DONE: return "done";
+                case EditorInfo.IME_ACTION_NEXT: return "next";
+                case EditorInfo.IME_ACTION_PREVIOUS: return "previous";
+                default: return "enter";
+            }
+        }
+
+        /** Hides Gboard's icons (and on the comma key its text) behind our own drawing. */
+        private void hide(View v, boolean hide) {
+            if (v instanceof ImageView) v.setAlpha(hide ? 0f : 1f);
+            else if (v instanceof TextView) v.setAlpha(hide && stacked ? 0f : 1f);
+            if (v instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) v;
+                for (int i = 0; i < group.getChildCount(); i++) hide(group.getChildAt(i), hide);
+            }
+        }
+
+        private boolean rightToLeft() {
+            for (Cap cap : new ArrayList<>(KEYS.values())) {
+                if (cap == null || !cap.view.isShown() || cap.label.length() != 1) continue;
+                byte way = Character.getDirectionality(cap.label.charAt(0));
+                if (way == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+                        || way == Character.DIRECTIONALITY_RIGHT_TO_LEFT) return true;
+            }
+            return false;
+        }
+
+        private void drawOwnIcon(Canvas canvas, RectF top, float p) {
+            float d = dp(), h = top.height();
+            int base = shift || enter ? 0xFFFFFFFF : isLight() ? DARK : delete ? 0xFFFFFFFF : TEXT;
+            int color = mix(base, 0xFFFFFFFF, p);
+            float size = stacked ? Math.min(23f * d, h * 0.46f) : Math.min(28f * d, h * 0.6f);
+            float cx = top.centerX(), cy = stacked ? top.top + h * 0.29f : top.centerY();
+            Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            // SRC_IN keeps the two shades of the Plumpy drawings
+            icon.setColorFilter(new android.graphics.PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+            canvas.save();
+            if (own.equals("enter") && rightToLeft()) canvas.scale(-1f, 1f, cx, cy);
+            canvas.drawBitmap(PlumpyIcons.get(own), null,
+                    new RectF(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f), icon);
+            canvas.restore();
+            if (stacked) {
+                icon.setColorFilter(null);
+                icon.setColor(color);
+                icon.setTextSize(h * 0.55f);
+                if (ClickPanel.typeface != null) icon.setTypeface(ClickPanel.typeface);
+                android.graphics.Rect ink = new android.graphics.Rect();
+                icon.getTextBounds(label, 0, label.length(), ink);
+                // Centre the visible mark, not the line it sits on, in the bottom half
+                canvas.drawText(label, cx - ink.exactCenterX(), top.top + h * 0.72f - ink.exactCenterY(), icon);
+            }
         }
 
         private float largestText(View v) {
@@ -851,7 +933,10 @@ public final class MechanicalKeys {
                     continue;
                 }
                 if (child instanceof ImageView && SPACEBAR_LOGO_TAG.equals(child.getTag())) {
-                    if (isLight()) ((ImageView) child).setColorFilter(0xFFC0292F);
+                    // White while the key is down and red, or the logo would disappear into it
+                    float white = Math.min(1f, press * 2f);
+                    if (isLight()) ((ImageView) child).setColorFilter(mix(0xFFC0292F, 0xFFFFFFFF, white));
+                    else if (white > 0.5f) ((ImageView) child).setColorFilter(0xFFFFFFFF);
                     else ((ImageView) child).clearColorFilter();
                     centreOnFace((ImageView) child, sink);
                     continue;
@@ -1107,6 +1192,10 @@ public final class MechanicalKeys {
                 bodyTop = mix(bodyTop, 0xFFBDBDC0, warm); bodyBottom = mix(bodyBottom, 0xFFB4B4B8, warm);
                 for (int i = 0; i < face.length; i++) face[i] = mix(face[i], 0xFFC4C4C7, warm * 0.6f);
                 rimTop = 0xFFFFFFFF; rimBottom = 0xFFF2F2F4;
+                // Keys around a pressed key pick up its red light
+                float lit = Math.min(1f, heat * 1.35f) * rest;
+                bodyTop = mix(bodyTop, 0xFFD9868A, lit * 0.7f); bodyBottom = mix(bodyBottom, 0xFFD07C80, lit * 0.7f);
+                for (int i = 0; i < face.length; i++) face[i] = mix(face[i], 0xFFE8989C, lit * 0.7f);
             } else if (accent) {
                 bodyTop = 0xFF941D21; bodyBottom = 0xFF921C20;
                 face = new int[] {0xFFE0393F, 0xFFD72D32, 0xFFBE272D, 0xFFA92327, 0xFFAE2429, 0xFFC0292F};
@@ -1176,6 +1265,7 @@ public final class MechanicalKeys {
             stroke(canvas, top, round, 0.9f * d, rimTop, rimBottom);
 
             if (shift) drawLed(canvas, top.right - 6.5f * d, top.top + 6.5f * d, p > 0.5f || shiftOn);
+            if (own != null) drawOwnIcon(canvas, top, p);
         }
 
         private void drawLed(Canvas canvas, float x, float y, boolean on) {

@@ -1,9 +1,3 @@
-## [1.13.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.13.1...v1.13.2) (2026-12-24)
-
-### 🐛 Bug Fixes
-
-* new white layout ([ee5c452](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/ee5c4523568b5fb9c285ce27a1bcbebbc3996fa4))
-
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
