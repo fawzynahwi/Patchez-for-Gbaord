@@ -662,7 +662,7 @@ public final class MechanicalKeys {
 
     /** Tag GboardWu gives the logo it adds to the space bar. */
     private static final String SPACEBAR_LOGO_TAG = "gboard-patches:spacebar-logo";
-    private static final int TEXT = 0xFF8D8A87;
+    private static final int TEXT = 0xFFFFFFFF;
     /** The enter arrow is nearly black. */
     private static final int ON_RED = 0xFF1C0504;
     private static final int BRIGHT = 0xFFEDE4E2;
@@ -810,7 +810,7 @@ public final class MechanicalKeys {
                     child.setScaleY(1f);
                     child.setTranslationX(-2.5f * d);
                     child.setTranslationY(2f * d + sink + spare);
-                    ((TextView) child).setTextColor(mix(0x40FFF4E6, 0xB0FFFFFF, press));
+                    ((TextView) child).setTextColor(mix(0xFFFFFFFF, 0xB0FFFFFF, press));
                     continue;
                 }
                 if (child instanceof ImageView && SPACEBAR_LOGO_TAG.equals(child.getTag())) {
