@@ -1,3 +1,9 @@
+## [1.13.0](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.12.3...v1.13.0) (2026-12-24)
+
+### ✨ New Features
+
+* fix custom panel paddings, new light/dark mode themes ([99f17ce](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/99f17ce6c4e104ecdd4b84e39c558cbb92590324))
+
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
