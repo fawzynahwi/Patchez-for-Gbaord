@@ -1,3 +1,9 @@
+## [1.12.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.12.1...v1.12.2) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* try to dix empty space in emoji panel ([8c6f0af](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/8c6f0af1caa2b372800fe070236a577b2ba2a97d))
+
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
