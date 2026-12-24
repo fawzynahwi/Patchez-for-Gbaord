@@ -1,3 +1,9 @@
+## [1.12.3](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.12.2...v1.12.3) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* keys letters are white again ([fc1b473](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/fc1b4733ebb6a6d7d611e4f2c5cfb285599a4dc5))
+
 ## [1.12.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.12.1...v1.12.2) (2026-12-24)
 
 ### 🐛 Bug Fixes
