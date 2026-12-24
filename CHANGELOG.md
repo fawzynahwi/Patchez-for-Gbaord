@@ -1,3 +1,10 @@
+## [1.13.4](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.13.3...v1.13.4) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* decrease button glow ([2f9cdab](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/2f9cdabc2eff7c7709bf0f974eeb021cf3e16833))
+* more decrease button glow ([e94365f](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/e94365f7522801af8667b3b1c6889e87d99a2c9b))
+
 ## [1.13.3](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.13.2...v1.13.3) (2026-12-24)
 
 ### 🐛 Bug Fixes
