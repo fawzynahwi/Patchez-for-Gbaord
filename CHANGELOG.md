@@ -1,3 +1,9 @@
+## [1.13.3](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.13.2...v1.13.3) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* more chNges ([0141626](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/0141626325025717d4b2abe54678a5c78a02c763))
+
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
