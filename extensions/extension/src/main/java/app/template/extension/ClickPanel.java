@@ -31,6 +31,15 @@ public final class ClickPanel {
     private static final int SUBTEXT = 0xFFB4B4B9;
     private static final int TRACK = 0xFF2A2B2F;
 
+    // The same choice of colours for the light theme
+    private static boolean day() { return MechanicalKeys.isLight(); }
+    private static int accent() { return day() ? 0xFF964A59 : ACCENT; }
+    private static int tile() { return day() ? 0xFFE8D9D8 : TILE; }
+    private static int tileOn() { return day() ? 0xFFDDBDC1 : TILE_ON; }
+    private static int ink() { return day() ? 0xFF4A1F29 : TEXT; }
+    private static int subInk() { return day() ? 0xFF6A2E3A : SUBTEXT; }
+    private static int track() { return day() ? 0xFFAD9595 : TRACK; }
+
     /** Taken from the keys, so the panel uses the same font as the keyboard. */
     static Typeface typeface;
 
@@ -53,7 +62,7 @@ public final class ClickPanel {
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setClickable(true);
-        TextView back = text(context, "\u2190  Keyboard", 17, TEXT);
+        TextView back = text(context, "\u2190  Keyboard", 17, ink());
         back.setGravity(Gravity.CENTER_VERTICAL);
         back.setPadding(dp(context, 20), 0, dp(context, 20), 0);
         content.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 44)));
@@ -62,7 +71,7 @@ public final class ClickPanel {
         scroll.addView(build(context));
         content.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         PopupWindow popup = new PopupWindow(content, area[2] - area[0], area[3] - area[1], false);
-        popup.setBackgroundDrawable(new ColorDrawable(0xFF000000));
+        popup.setBackgroundDrawable(new ColorDrawable(MechanicalKeys.surface()));
         popup.setClippingEnabled(false);
         back.setOnClickListener(v -> popup.dismiss());
         popup.setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG);
@@ -101,9 +110,8 @@ public final class ClickPanel {
     public static View build(Context context) {
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF000000);
-        int pad = dp(context, 8);
-        root.setPadding(pad, pad, pad, pad);
+        root.setBackgroundColor(MechanicalKeys.surface());
+        root.setPadding(dp(context, 12), dp(context, 4), dp(context, 12), dp(context, 8));
         root.setClickable(true); // keeps touches from reaching the keys underneath
 
         // Tiles
@@ -111,27 +119,33 @@ public final class ClickPanel {
         tiles.setOrientation(LinearLayout.HORIZONTAL);
         Tile sound = new Tile(context, Icon.SPEAKER, "Sound");
         Tile vibration = new Tile(context, Icon.VIBRATION, "Vibration");
-        LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, dp(context, 96), 1f);
-        tileParams.setMargins(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4));
+        LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0, dp(context, 88), 1f);
+        tileParams.setMargins(dp(context, 6), dp(context, 4), dp(context, 6), dp(context, 4));
         tiles.addView(sound, tileParams);
         tiles.addView(vibration, new LinearLayout.LayoutParams(tileParams));
         root.addView(tiles, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // Sliders
-        Row volume = new Row(context, "Volume");
-        Row buzz = new Row(context, "Vibration");
-        root.addView(volume, rowParams(context));
-        root.addView(buzz, rowParams(context));
+        // Two dials side by side
+        LinearLayout dials = new LinearLayout(context);
+        dials.setOrientation(LinearLayout.HORIZONTAL);
+        Knob volume = new Knob(context, "Volume");
+        Knob buzz = new Knob(context, "Vibration");
+        dials.addView(volume, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        dials.addView(buzz, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams dialsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dialsParams.setMargins(0, dp(context, 12), 0, 0);
+        root.addView(dials, dialsParams);
 
         Runnable refresh = () -> {
             sound.set(ClickControl.soundOn(context), ClickControl.soundOn(context) ? "On" : "Off");
             vibration.set(ClickControl.vibrationOn(context), ClickControl.vibrationWord(context));
-            volume.setValue(ClickControl.volume(context), ClickControl.volume(context) + "%");
+            volume.dial.setValue(ClickControl.volume(context), ClickControl.volume(context) + "%");
             int v = ClickControl.vibration(context);
-            buzz.setValue(v < 0 ? 50 : v, v < 0 ? "Default" : v + "%");
-            volume.slider.setEnabled(ClickControl.soundOn(context));
-            buzz.slider.setEnabled(ClickControl.vibrationOn(context));
+            buzz.dial.setValue(v < 0 ? 50 : v, v < 0 ? "Default" : v + "%");
+            volume.dial.setEnabled(ClickControl.soundOn(context));
+            buzz.dial.setEnabled(ClickControl.vibrationOn(context));
         };
         sound.setOnClickListener(v -> {
             ClickControl.setSoundOn(context, !ClickControl.soundOn(context));
@@ -143,17 +157,17 @@ public final class ClickPanel {
             refresh.run();
             ClickControl.previewBuzz(context);
         });
-        volume.slider.listener = new Slider.Listener() {
+        volume.dial.listener = new Dial.Listener() {
             @Override public void changed(int value) {
                 ClickControl.setVolume(context, value);
-                volume.label.setText("Volume  " + value + "%");
+                volume.dial.setValue(value, value + "%");
             }
             @Override public void released() { ClickControl.previewSound(context); }
         };
-        buzz.slider.listener = new Slider.Listener() {
+        buzz.dial.listener = new Dial.Listener() {
             @Override public void changed(int value) {
                 ClickControl.setVibration(context, value);
-                buzz.label.setText("Vibration  " + value + "%");
+                buzz.dial.setValue(value, value + "%");
                 vibration.set(ClickControl.vibrationOn(context), ClickControl.vibrationWord(context));
             }
             @Override public void released() { ClickControl.previewBuzz(context); }
@@ -162,34 +176,19 @@ public final class ClickPanel {
         return root;
     }
 
-    private static LinearLayout.LayoutParams rowParams(Context c) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 64));
-        p.setMargins(dp(c, 8), dp(c, 4), dp(c, 8), 0);
-        return p;
-    }
-
     // ----- pieces -----
 
-    /** Label on the left, slider on the right. */
-    private static final class Row extends LinearLayout {
-        final TextView label;
-        final Slider slider;
-        private final String name;
+    /** A dial with its name underneath. */
+    private static final class Knob extends LinearLayout {
+        final Dial dial;
 
-        Row(Context c, String name) {
+        Knob(Context c, String name) {
             super(c);
-            this.name = name;
-            setOrientation(HORIZONTAL);
-            setGravity(Gravity.CENTER_VERTICAL);
-            label = text(c, name, 17, SUBTEXT);
-            addView(label, new LayoutParams(dp(c, 128), ViewGroup.LayoutParams.WRAP_CONTENT));
-            slider = new Slider(c);
-            addView(slider, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        }
-
-        void setValue(int value, String shown) {
-            slider.setValue(value);
-            label.setText(name + "  " + shown);
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER_HORIZONTAL);
+            dial = new Dial(c);
+            addView(dial, new LayoutParams(dp(c, 112), dp(c, 112)));
+            addView(text(c, name, 15, subInk()));
         }
     }
 
@@ -201,25 +200,26 @@ public final class ClickPanel {
         Tile(Context c, Icon icon, String name) {
             super(c);
             setOrientation(VERTICAL);
-            setGravity(Gravity.CENTER);
-            background.setCornerRadius(dp(c, 16));
+            setGravity(Gravity.CENTER_VERTICAL);
+            background.setCornerRadius(dp(c, 18));
             setBackground(background);
+            setPadding(dp(c, 18), dp(c, 12), dp(c, 14), dp(c, 12));
             LinearLayout top = new LinearLayout(c);
             top.setGravity(Gravity.CENTER_VERTICAL);
             top.addView(new IconView(c, icon), new LayoutParams(dp(c, 30), dp(c, 30)));
-            TextView title = text(c, name, 17, TEXT);
+            TextView title = text(c, name, 17, ink());
             title.setPadding(dp(c, 8), 0, 0, 0);
             top.addView(title);
             addView(top);
-            state = text(c, "", 15, SUBTEXT);
-            state.setPadding(0, dp(c, 14), 0, 0);
+            state = text(c, "", 15, subInk());
+            state.setPadding(0, dp(c, 10), 0, 0);
             addView(state);
             set(false, "");
         }
 
         void set(boolean on, String word) {
-            background.setColor(on ? TILE_ON : TILE);
-            background.setStroke(on ? dp(getContext(), 2) : 0, ACCENT);
+            background.setColor(on ? tileOn() : tile());
+            background.setStroke(on ? dp(getContext(), 2) : 0, accent());
             state.setText(word);
         }
     }
@@ -243,8 +243,8 @@ public final class ClickPanel {
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setStrokeWidth(s * 0.075f);
-            paint.setColor(TEXT);
-            draw(canvas, icon, s);
+            paint.setColor(ink());
+            drawWith(canvas, paint, icon, s);
         }
 
         static void draw(Canvas canvas, Icon icon, float s) {
@@ -283,47 +283,62 @@ public final class ClickPanel {
         }
     }
 
-    /** Horizontal slider: dark track, accent fill and a round thumb. */
-    static final class Slider extends View {
+    /** Round dial: an arc that fills clockwise, with the value in the middle. */
+    static final class Dial extends View {
         interface Listener {
             void changed(int value);
             void released();
         }
 
+        private static final float START = 135f, SWEEP = 270f;
+
         Listener listener;
         private int value;
+        private String shownText = "";
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        Slider(Context c) {
+        Dial(Context c) {
             super(c);
         }
 
-        void setValue(int v) {
+        void setValue(int v, String words) {
             value = Math.max(0, Math.min(100, v));
+            shownText = words;
             invalidate();
         }
 
-        private float thumbRadius() { return dp(getContext(), 14); }
+        @Override
+        public void setEnabled(boolean enabled) {
+            super.setEnabled(enabled);
+            invalidate();
+        }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float r = thumbRadius();
-            float left = r, right = getWidth() - r, cy = getHeight() / 2f;
-            float track = dp(getContext(), 4);
-            float x = left + (right - left) * value / 100f;
-            boolean on = isEnabled();
-            paint.setStyle(Paint.Style.FILL);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(TRACK);
-            canvas.drawRoundRect(new RectF(left - r * 0.4f, cy - track, right + r * 0.4f, cy + track), track, track, paint);
-            paint.setColor(on ? ACCENT : 0xFF5A1B20);
-            canvas.drawRoundRect(new RectF(left - r * 0.4f, cy - track, x, cy + track), track, track, paint);
-            paint.setColor(0xFF1F2023);
-            canvas.drawCircle(x, cy, r, paint);
+            float width = dp(getContext(), 10);
+            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float radius = Math.min(cx, cy) - width;
+            RectF ring = new RectF(cx - radius, cy - radius, cx + radius, cy + radius);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(getContext(), 2));
-            paint.setColor(0xFF6B6C70);
-            canvas.drawCircle(x, cy, r - paint.getStrokeWidth() / 2f, paint);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(width);
+            paint.setColor(track());
+            canvas.drawArc(ring, START, SWEEP, false, paint);
+            paint.setColor(accent());
+            paint.setAlpha(isEnabled() ? 255 : 90);
+            float angle = SWEEP * value / 100f;
+            canvas.drawArc(ring, START, angle, false, paint);
+            // Handle at the end of the filled part
+            double end = Math.toRadians(START + angle);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(day() ? 0xFFF7ECEA : 0xFFE6E6EA);
+            canvas.drawCircle(cx + radius * (float) Math.cos(end), cy + radius * (float) Math.sin(end),
+                    width * 0.7f, paint);
+            paint.setColor(ink());
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(dp(getContext(), 20));
+            if (typeface != null) paint.setTypeface(typeface);
+            canvas.drawText(shownText, cx, cy - (paint.ascent() + paint.descent()) / 2f, paint);
         }
 
         @Override
@@ -331,13 +346,21 @@ public final class ClickPanel {
             if (!isEnabled()) return true;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    // Keeps the panel from scrolling while the dial is turned
                     if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                     // fall through
                 case MotionEvent.ACTION_MOVE:
-                    float r = thumbRadius();
-                    float fraction = (e.getX() - r) / Math.max(1f, getWidth() - 2 * r);
-                    setValue(Math.round(100f * fraction));
+                    double degrees = Math.toDegrees(Math.atan2(
+                            e.getY() - getHeight() / 2f, e.getX() - getWidth() / 2f));
+                    float turned = (float) ((degrees - START + 720) % 360);
+                    // In the gap at the bottom, stick to the nearer end
+                    if (turned > SWEEP) turned = turned > (SWEEP + 360) / 2f ? 0 : SWEEP;
+                    int next = Math.round(100f * turned / SWEEP);
+                    // Never jump from one end straight to the other while dragging
+                    if (e.getActionMasked() == MotionEvent.ACTION_MOVE && Math.abs(next - value) > 60) return true;
+                    value = next;
                     if (listener != null) listener.changed(value);
+                    invalidate();
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:

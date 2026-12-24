@@ -1,15 +1,3 @@
-## [1.12.3](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.12.2...v1.12.3) (2026-12-24)
-
-### 🐛 Bug Fixes
-
-* keys letters are white again ([fc1b473](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/fc1b4733ebb6a6d7d611e4f2c5cfb285599a4dc5))
-
-## [1.12.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.12.1...v1.12.2) (2026-12-24)
-
-### 🐛 Bug Fixes
-
-* try to dix empty space in emoji panel ([8c6f0af](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/8c6f0af1caa2b372800fe070236a577b2ba2a97d))
-
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes

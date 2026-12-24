@@ -135,7 +135,7 @@ public final class MechanicalKeys {
         while (parent instanceof View) {
             View v = (View) parent;
             if (v.getBackground() != null) {
-                v.getBackground().mutate().setColorFilter(0xFF000000, PorterDuff.Mode.SRC_IN);
+                v.getBackground().mutate().setColorFilter(surface(), PorterDuff.Mode.SRC_IN);
             }
             parent = v.getParent();
         }
@@ -150,7 +150,7 @@ public final class MechanicalKeys {
                 Window window = dialog == null ? null : dialog.getWindow();
                 if (window == null) return;
                 window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-                if (window.getNavigationBarColor() != 0xFF000000) window.setNavigationBarColor(0xFF000000);
+                if (window.getNavigationBarColor() != surface()) window.setNavigationBarColor(surface());
                 if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
                 return;
             }
@@ -163,11 +163,52 @@ public final class MechanicalKeys {
         if (KEYS.containsKey(v)) return;
         boolean navigationBar = v.getId() == android.R.id.navigationBarBackground;
         if (v.getBackground() != null && width > 0 && (navigationBar || v.getWidth() == width)) {
-            v.getBackground().mutate().setColorFilter(0xFF000000, PorterDuff.Mode.SRC_IN);
+            v.getBackground().mutate().setColorFilter(surface(), PorterDuff.Mode.SRC_IN);
         }
         if (v instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) v;
             for (int i = 0; i < group.getChildCount(); i++) blackenBars(group.getChildAt(i), width);
+        }
+    }
+
+    // ---------- light and dark ----------
+
+    private static boolean light;
+
+    /** True while the device (not Gboard's theme) is in light mode. */
+    static boolean isLight() {
+        int night = android.content.res.Resources.getSystem().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return night == android.content.res.Configuration.UI_MODE_NIGHT_NO;
+    }
+
+    /** Colour behind the keys. */
+    static int surface() {
+        return isLight() ? 0xFFCBB2B2 : 0xFF000000;
+    }
+
+    /** Recolours everything already on screen when the device changes mode. */
+    private static void followTheme(View root) {
+        if (light == isLight()) return;
+        light = isLight();
+        for (View key : new ArrayList<>(KEYS.keySet())) {
+            Cap cap = KEYS.get(key);
+            if (cap != null) { // keys without a keycap, such as the emoji bar's, stay stock
+                blacken(key);
+                clearIconColors(key);
+                cap.arrange();
+                if (cap.language) clean(key, light ? DARK : GLOBE);
+                cap.invalidateSelf();
+            }
+        }
+        blackenBars(root, root.getWidth());
+    }
+
+    private static void clearIconColors(View v) {
+        if (v instanceof ImageView && !SPACEBAR_LOGO_TAG.equals(v.getTag())) ((ImageView) v).clearColorFilter();
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) clearIconColors(group.getChildAt(i));
         }
     }
 
@@ -182,6 +223,7 @@ public final class MechanicalKeys {
             return;
         }
         disableKeyPopups(view.getContext());
+        followTheme(view.getRootView());
         blacken(view);
         blackenNavigationBar(view.getContext());
         View root = view.getRootView();
@@ -237,7 +279,7 @@ public final class MechanicalKeys {
         if (cap.enter && imeAction(view.getContext()) == EditorInfo.IME_ACTION_SEARCH) cap.search = true;
         if (cap.search) cap.enter = true; // the search key takes the accent of the enter key
         cap.symbols = cap.label.matches("\\?\\d.*|abc|=\\\\<|\\d/\\d");
-        if (cap.language) clean(view, TEXT);
+        if (cap.language) clean(view, isLight() ? DARK : GLOBE);
         boolean hintIcon = !spaceBar && !all.isEmpty() && hasHintIcon(view, true);
         ensureGlow(view);
         cap.fn = cap.delete || cap.emoji || cap.language || hintIcon;
@@ -269,7 +311,9 @@ public final class MechanicalKeys {
 
     /** Removes Gboard's own pills and circles, which would otherwise sit on top of the keycap. */
     private static void clean(View view, Integer iconColor) {
-        if (view instanceof ImageView && iconColor != null) ((ImageView) view).setColorFilter(iconColor);
+        if (view instanceof ImageView && iconColor != null && !SPACEBAR_LOGO_TAG.equals(view.getTag())) {
+            ((ImageView) view).setColorFilter(iconColor);
+        }
         if (!(view instanceof ViewGroup)) return;
         ViewGroup group = (ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) {
@@ -314,6 +358,7 @@ public final class MechanicalKeys {
         root.getViewTreeObserver().addOnGlobalLayoutListener(() -> blackenBars(root, root.getWidth()));
         Context context = view.getContext();
         root.getViewTreeObserver().addOnPreDrawListener(() -> {
+            followTheme(root);
             blackenNavigationBar(context); // Gboard recolours it when the page changes
             glow.findGap();
             return true;
@@ -663,9 +708,12 @@ public final class MechanicalKeys {
     /** Tag GboardWu gives the logo it adds to the space bar. */
     private static final String SPACEBAR_LOGO_TAG = "gboard-patches:spacebar-logo";
     private static final int TEXT = 0xFFFFFFFF;
+    private static final int GLOBE = 0xFF8D8A87;
+    /** Letters and icons on the light keys. */
+    private static final int DARK = 0xFF6A2E3A;
     /** The enter arrow is nearly black. */
     private static final int ON_RED = 0xFF1C0504;
-    private static final int BRIGHT = 0xFFEDE4E2;
+    private static final int BRIGHT = 0xFFFFFFFF;
     /** Maximum height of a keycap, as a multiple of a letter key's width. Taller cells are capped. */
     private static final float MAX_HEIGHT = 1.93f;
 
@@ -746,7 +794,8 @@ public final class MechanicalKeys {
         /** Moves the label onto the top face and hides the small symbol hints. */
         void arrange() {
             Integer icon = null;
-            if (enter) icon = ON_RED;
+            if (isLight()) icon = shift || enter ? 0xFFFFFFFF : DARK;
+            else if (enter) icon = ON_RED;
             else if (shift || delete) icon = 0xFFFFFFFF;
             clean(view, icon);
             // The search key gets a magnifier drawn by the keycap, so Gboard's own icon is hidden
@@ -810,7 +859,7 @@ public final class MechanicalKeys {
                     child.setScaleY(1f);
                     child.setTranslationX(-2.5f * d);
                     child.setTranslationY(2f * d + sink + spare);
-                    ((TextView) child).setTextColor(mix(0xFFFFFFFF, 0xB0FFFFFF, press));
+                    ((TextView) child).setTextColor(isLight() ? mix(0x996A2E3A, 0xFFFFFFFF, press) : 0xFFFFFFFF);
                     continue;
                 }
                 if (child instanceof ImageView && SPACEBAR_LOGO_TAG.equals(child.getTag())) {
@@ -834,7 +883,8 @@ public final class MechanicalKeys {
                         child.setScaleY(scale);
                     }
                     int color = TEXT;
-                    if (enter) color = ON_RED;
+                    if (isLight()) color = shift || enter ? 0xFFFFFFFF : space ? 0xFF9A7478 : DARK;
+                    else if (enter) color = ON_RED;
                     else if (shift || mode || symbols) color = BRIGHT;
                     else if (space) color = 0xFF6E6E6C;
                     // Letters turn white as the key goes down
@@ -1055,7 +1105,18 @@ public final class MechanicalKeys {
             float[] stops = {0f, 0.14f, 0.32f, 0.55f, 0.78f, 1f};
             int[] face;
             int bodyTop, bodyBottom, rimTop, rimBottom;
-            if (accent) {
+            boolean day = isLight();
+            if (day && accent) {
+                bodyTop = 0xFF773642; bodyBottom = 0xFF7A3844;
+                face = new int[] {0xFFB35C6E, 0xFFAC5566, 0xFFA05060, 0xFF964A59, 0xFF9A4D5D, 0xFFA45565};
+                rimTop = 0xC0D29AA5; rimBottom = 0xE0C98A97;
+            } else if (day) {
+                bodyTop = mix(0xFFB6A9A7, 0xFFAE9A98, warm); bodyBottom = mix(0xFFAFA29E, 0xFFA69590, warm);
+                face = new int[] {0xFFF4E6E4, 0xFFE8D9D8, 0xFFDCCBCA, 0xFFD5C5C4, 0xFFDBCBCA, 0xFFE6D7D6};
+                int[] tinted = {0xFFF2DEDD, 0xFFE4CACA, 0xFFDCBBBC, 0xFFD6B8B8, 0xFFD6BAB8, 0xFFDCC1C0};
+                for (int i = 0; i < face.length; i++) face[i] = mix(face[i], tinted[i], warm);
+                rimTop = 0xFFF9EFED; rimBottom = 0xFFEDE0DE;
+            } else if (accent) {
                 bodyTop = 0xFF941D21; bodyBottom = 0xFF921C20;
                 face = new int[] {0xFFE0393F, 0xFFD72D32, 0xFFBE272D, 0xFFA92327, 0xFFAE2429, 0xFFC0292F};
                 rimTop = 0xC0E5484E; rimBottom = 0xE0C83F46;
@@ -1075,6 +1136,11 @@ public final class MechanicalKeys {
                     pbt = 0xFF62060C; pbb = 0xFF4C0409; pft = 0xFFA60A16; pfb = 0xFF86000C;
                     prt = 0x80FF7A86; prb = 0x60FF5A66;
                 }
+                if (day) {
+                    pbt = accent ? 0xFF5E2731 : 0xFF773642; pbb = accent ? 0xFF552029 : 0xFF70313C;
+                    pft = accent ? 0xFF8A3F4E : 0xFFAC5566; pfb = accent ? 0xFF7C3645 : 0xFF964A59;
+                    prt = 0xC0D29AA5; prb = 0xE0C98A97;
+                }
                 bodyTop = mix(bodyTop, pbt, p); bodyBottom = mix(bodyBottom, pbb, p);
                 for (int i = 0; i < face.length; i++) face[i] = mix(face[i], mix(pft, pfb, stops[i]), p);
                 rimTop = mix(rimTop, prt, p); rimBottom = mix(rimBottom, prb, p);
@@ -1090,7 +1156,7 @@ public final class MechanicalKeys {
             // Keycap body: the low wall around the top face
             lastBase.set(base);
             lastRadius = bodyRadius;
-            glow = accent ? GLOW_STRENGTH * (1f - 0.75f * p) : 0f;
+            glow = accent && !day ? GLOW_STRENGTH * (1f - 0.75f * p) : 0f;
             fill(canvas, base, bodyRadius, bodyTop, bodyBottom);
             if (rest > 0f) {
                 // Walls fall into shadow towards the outer edges
@@ -1105,6 +1171,7 @@ public final class MechanicalKeys {
             int edge = accent ? mixAlpha(0x30FF9AA4, 0x30FF9AA4, p)
                     : mix(((int) (0x0A + 0x44 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFE02A3A, warm * 1.5f) & 0xFFFFFF),
                             0x30FF9AA4, p);
+            if (day) edge = 0x30604048;
             stroke(canvas, base, bodyRadius, 0.8f * d, edge, edge);
 
             // Top face: nearly as tall as the body, with a thin wall left at the bottom
@@ -1135,7 +1202,7 @@ public final class MechanicalKeys {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeWidth(stroke);
-            paint.setColor(ON_RED);
+            paint.setColor(isLight() ? 0xFFFFFFFF : ON_RED);
             canvas.drawCircle(cx, cy, r, paint);
             float k = 0.7071f;
             canvas.drawLine(cx + r * k, cy + r * k,
