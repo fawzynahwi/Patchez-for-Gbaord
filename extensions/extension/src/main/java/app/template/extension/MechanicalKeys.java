@@ -1193,7 +1193,7 @@ public final class MechanicalKeys {
                 for (int i = 0; i < face.length; i++) face[i] = mix(face[i], 0xFFC4C4C7, warm * 0.6f);
                 rimTop = 0xFFFFFFFF; rimBottom = 0xFFF2F2F4;
                 // Keys around a pressed key pick up its red light
-                float lit = Math.min(1f, heat * 1.35f) * rest;
+                float lit = Math.min(1f, heat * 1.35f) * rest * 0.5f;
                 bodyTop = mix(bodyTop, 0xFFD9868A, lit * 0.7f); bodyBottom = mix(bodyBottom, 0xFFD07C80, lit * 0.7f);
                 for (int i = 0; i < face.length; i++) face[i] = mix(face[i], 0xFFE8989C, lit * 0.7f);
             } else if (accent) {
