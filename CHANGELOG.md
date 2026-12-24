@@ -1,9 +1,3 @@
-## [1.13.1](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.13.0...v1.13.1) (2026-12-24)
-
-### 🐛 Bug Fixes
-
-* fixes to white layout/custom toolnpanel ([d56c004](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/d56c00445082df42efbcebd4b8bffec831c019f3))
-
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes

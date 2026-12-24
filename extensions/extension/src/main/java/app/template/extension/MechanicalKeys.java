@@ -184,7 +184,7 @@ public final class MechanicalKeys {
 
     /** Colour behind the keys. */
     static int surface() {
-        return isLight() ? 0xFFF8E6E3 : 0xFF000000;
+        return isLight() ? 0xFFE6E7EA : 0xFF000000;
     }
 
     /** Recolours everything already on screen when the device changes mode. */
@@ -712,7 +712,7 @@ public final class MechanicalKeys {
     private static final int TEXT = 0xFFFFFFFF;
     private static final int GLOBE = 0xFF8D8A87;
     /** Letters and icons on the light keys. */
-    private static final int DARK = 0xFF6A2E3A;
+    private static final int DARK = 0xFF232326;
     /** The enter arrow is nearly black. */
     private static final int ON_RED = 0xFF1C0504;
     private static final int BRIGHT = 0xFFFFFFFF;
@@ -724,7 +724,7 @@ public final class MechanicalKeys {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         String label = "";
         boolean shift, enter, search, delete, emoji, symbols, mode, language;
-        private boolean watching, shiftOn, iconHidden;
+        private boolean watching, shiftOn;
         private boolean down;
         private long downAt;
         /** 0 = resting, 1 = fully pressed. Animated, so the key sinks and rises smoothly. */
@@ -796,16 +796,10 @@ public final class MechanicalKeys {
         /** Moves the label onto the top face and hides the small symbol hints. */
         void arrange() {
             Integer icon = null;
-            if (isLight()) icon = shift || enter ? 0xFFFFFFFF : DARK;
-            else if (enter) icon = ON_RED;
-            else if (shift || delete) icon = 0xFFFFFFFF;
+            if (shift || enter) icon = 0xFFFFFFFF;
+            else if (isLight()) icon = DARK;
+            else if (delete) icon = 0xFFFFFFFF;
             clean(view, icon);
-            // The search key gets a magnifier drawn by the keycap, so Gboard's own icon is hidden
-            boolean ownIcon = search || shift || plainEnter();
-            if (ownIcon || iconHidden) {
-                iconAlpha(view, ownIcon ? 0f : 1f);
-                iconHidden = ownIcon;
-            }
             // Lets the glow of a pressed key spill past its edges
             Object parent = view.getParent();
             for (int i = 0; i < 3 && parent instanceof ViewGroup; i++) {
@@ -816,14 +810,6 @@ public final class MechanicalKeys {
             if (view instanceof ViewGroup) {
                 ((ViewGroup) view).setClipChildren(false);
                 place((ViewGroup) view, largestText(view));
-            }
-        }
-
-        private void iconAlpha(View v, float alpha) {
-            if (v instanceof ImageView) v.setAlpha(alpha);
-            if (v instanceof ViewGroup) {
-                ViewGroup group = (ViewGroup) v;
-                for (int i = 0; i < group.getChildCount(); i++) iconAlpha(group.getChildAt(i), alpha);
             }
         }
 
@@ -861,11 +847,11 @@ public final class MechanicalKeys {
                     child.setScaleY(1f);
                     child.setTranslationX(-2.5f * d);
                     child.setTranslationY(2f * d + sink + spare);
-                    ((TextView) child).setTextColor(isLight() ? mix(0x996A2E3A, 0xFFFFFFFF, press) : 0xFFFFFFFF);
+                    ((TextView) child).setTextColor(isLight() ? mix(0x99232326, 0xFFFFFFFF, press) : 0xFFFFFFFF);
                     continue;
                 }
                 if (child instanceof ImageView && SPACEBAR_LOGO_TAG.equals(child.getTag())) {
-                    if (isLight()) ((ImageView) child).setColorFilter(0xFF7E3B48);
+                    if (isLight()) ((ImageView) child).setColorFilter(0xFFC0292F);
                     else ((ImageView) child).clearColorFilter();
                     centreOnFace((ImageView) child, sink);
                     continue;
@@ -887,7 +873,7 @@ public final class MechanicalKeys {
                         child.setScaleY(scale);
                     }
                     int color = TEXT;
-                    if (isLight()) color = shift || enter ? 0xFFFFFFFF : space ? 0xFF9A7478 : DARK;
+                    if (isLight()) color = shift || enter ? 0xFFFFFFFF : space ? 0xFF8A8A8E : DARK;
                     else if (enter) color = ON_RED;
                     else if (shift || mode || symbols) color = BRIGHT;
                     else if (space) color = 0xFF6E6E6C;
@@ -1110,16 +1096,17 @@ public final class MechanicalKeys {
             int[] face;
             int bodyTop, bodyBottom, rimTop, rimBottom;
             boolean day = isLight();
-            if (day && accent) {
-                bodyTop = 0xFF642D37; bodyBottom = 0xFF662F39;
-                face = new int[] {0xFF9B4F5F, 0xFF934857, 0xFF874150, 0xFF7E3B48, 0xFF82404D, 0xFF8C4653};
-                rimTop = 0xC0BF808D; rimBottom = 0xE0B47280;
-            } else if (day) {
-                bodyTop = mix(0xFFB6A9A7, 0xFFAE9A98, warm); bodyBottom = mix(0xFFAFA29E, 0xFFA69590, warm);
-                face = new int[] {0xFFF4E6E4, 0xFFE8D9D8, 0xFFDCCBCA, 0xFFD5C5C4, 0xFFDBCBCA, 0xFFE6D7D6};
-                int[] tinted = {0xFFF2DEDD, 0xFFE4CACA, 0xFFDCBBBC, 0xFFD6B8B8, 0xFFD6BAB8, 0xFFDCC1C0};
-                for (int i = 0; i < face.length; i++) face[i] = mix(face[i], tinted[i], warm);
-                rimTop = 0xFFF9EFED; rimBottom = 0xFFEDE0DE;
+            if (day && !accent) {
+                if (delete || mode || language) { // the greyer function keys
+                    bodyTop = 0xFFC2C3C7; bodyBottom = 0xFFAEAEB3;
+                    face = new int[] {0xFFE4E5E9, 0xFFD4D6DA, 0xFFC6C8CC, 0xFFC2C4C8, 0xFFC9CBD0, 0xFFD2D4D8};
+                } else {
+                    bodyTop = 0xFFDCDCDD; bodyBottom = 0xFFD2D2D3;
+                    face = new int[] {0xFFFEFEFE, 0xFFF2F2F2, 0xFFDFDFE0, 0xFFD6D6D7, 0xFFE2E2E4, 0xFFECECEE};
+                }
+                bodyTop = mix(bodyTop, 0xFFBDBDC0, warm); bodyBottom = mix(bodyBottom, 0xFFB4B4B8, warm);
+                for (int i = 0; i < face.length; i++) face[i] = mix(face[i], 0xFFC4C4C7, warm * 0.6f);
+                rimTop = 0xFFFFFFFF; rimBottom = 0xFFF2F2F4;
             } else if (accent) {
                 bodyTop = 0xFF941D21; bodyBottom = 0xFF921C20;
                 face = new int[] {0xFFE0393F, 0xFFD72D32, 0xFFBE272D, 0xFFA92327, 0xFFAE2429, 0xFFC0292F};
@@ -1139,11 +1126,6 @@ public final class MechanicalKeys {
                     // The accent keys go deeper instead of brighter when pressed
                     pbt = 0xFF62060C; pbb = 0xFF4C0409; pft = 0xFFA60A16; pfb = 0xFF86000C;
                     prt = 0x80FF7A86; prb = 0x60FF5A66;
-                }
-                if (day) {
-                    pbt = accent ? 0xFF5E2731 : 0xFF773642; pbb = accent ? 0xFF552029 : 0xFF70313C;
-                    pft = accent ? 0xFF8A3F4E : 0xFFAC5566; pfb = accent ? 0xFF7C3645 : 0xFF964A59;
-                    prt = 0xC0D29AA5; prb = 0xE0C98A97;
                 }
                 bodyTop = mix(bodyTop, pbt, p); bodyBottom = mix(bodyBottom, pbb, p);
                 for (int i = 0; i < face.length; i++) face[i] = mix(face[i], mix(pft, pfb, stops[i]), p);
@@ -1175,7 +1157,7 @@ public final class MechanicalKeys {
             int edge = accent ? mixAlpha(0x30FF9AA4, 0x30FF9AA4, p)
                     : mix(((int) (0x0A + 0x44 * warm) << 24) | (mix(0xFFFFFFFF, 0xFFE02A3A, warm * 1.5f) & 0xFFFFFF),
                             0x30FF9AA4, p);
-            if (day) edge = 0x30604048;
+            if (day && !accent) edge = 0x40606066;
             stroke(canvas, base, bodyRadius, 0.8f * d, edge, edge);
 
             // Top face: nearly as tall as the body, with a thin wall left at the bottom
@@ -1194,89 +1176,6 @@ public final class MechanicalKeys {
             stroke(canvas, top, round, 0.9f * d, rimTop, rimBottom);
 
             if (shift) drawLed(canvas, top.right - 6.5f * d, top.top + 6.5f * d, p > 0.5f || shiftOn);
-            if (search) drawMagnifier(canvas, top);
-            else if (shift) drawShift(canvas, top);
-            else if (plainEnter()) drawReturn(canvas, top);
-        }
-
-        /** The return key; send, go and search keep their own symbols. */
-        private boolean plainEnter() {
-            if (!enter || search) return false;
-            int action = imeAction(view.getContext());
-            return action == EditorInfo.IME_ACTION_UNSPECIFIED || action == EditorInfo.IME_ACTION_NONE;
-        }
-
-        /** A white chevron in a soft circle. */
-        private void drawShift(Canvas canvas, RectF top) {
-            float d = dp();
-            float cx = top.centerX(), cy = top.centerY() + d;
-            float r = Math.min(12.5f * d, top.height() * 0.3f);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0x55FFFFFF);
-            canvas.drawCircle(cx, cy, r, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStrokeWidth(r * 0.24f);
-            paint.setColor(0xFFFFFFFF);
-            Path chevron = new Path();
-            chevron.moveTo(cx - r * 0.45f, cy + r * 0.2f);
-            chevron.lineTo(cx, cy - r * 0.25f);
-            chevron.lineTo(cx + r * 0.45f, cy + r * 0.2f);
-            canvas.drawPath(chevron, paint);
-            paint.setStrokeCap(Paint.Cap.BUTT);
-            paint.setStyle(Paint.Style.FILL);
-        }
-
-        /** The hooked return arrow, mirrored for right-to-left keyboards. */
-        private void drawReturn(Canvas canvas, RectF top) {
-            float d = dp();
-            float s = Math.min(12f * d, top.height() * 0.3f);
-            float cx = top.centerX(), cy = top.centerY();
-            float side = rightToLeft() ? -1f : 1f;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setStrokeWidth(2.6f * d);
-            paint.setColor(0xFFFFFFFF);
-            Path arrow = new Path();
-            arrow.moveTo(cx + side * s, cy - s * 0.65f);
-            arrow.lineTo(cx + side * s, cy + s * 0.15f);
-            arrow.lineTo(cx - side * s, cy + s * 0.15f);
-            arrow.moveTo(cx - side * s * 0.45f, cy - s * 0.4f);
-            arrow.lineTo(cx - side * s, cy + s * 0.15f);
-            arrow.lineTo(cx - side * s * 0.45f, cy + s * 0.7f);
-            canvas.drawPath(arrow, paint);
-            paint.setStrokeCap(Paint.Cap.BUTT);
-            paint.setStyle(Paint.Style.FILL);
-        }
-
-        private boolean rightToLeft() {
-            for (Cap cap : new ArrayList<>(KEYS.values())) {
-                if (cap == null || !cap.view.isShown() || cap.label == null || cap.label.length() != 1) continue;
-                byte way = Character.getDirectionality(cap.label.charAt(0));
-                if (way == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
-                        || way == Character.DIRECTIONALITY_RIGHT_TO_LEFT) return true;
-            }
-            return false;
-        }
-
-        /** White ring with a handle, centred on the top face. */
-        private void drawMagnifier(Canvas canvas, RectF top) {
-            float h = top.height();
-            float stroke = Math.max(1.6f * dp(), 0.03f * h);
-            float r = 0.16f * h - stroke / 2f;
-            float cx = top.centerX() - 0.025f * h, cy = top.centerY() - 0.025f * h;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(stroke);
-            paint.setColor(isLight() ? 0xFFFFFFFF : ON_RED);
-            canvas.drawCircle(cx, cy, r, paint);
-            float k = 0.7071f;
-            canvas.drawLine(cx + r * k, cy + r * k,
-                    top.centerX() + 0.185f * h - stroke / 2f, top.centerY() + 0.185f * h - stroke / 2f, paint);
-            paint.setStrokeCap(Paint.Cap.BUTT);
-            paint.setStyle(Paint.Style.FILL);
         }
 
         private void drawLed(Canvas canvas, float x, float y, boolean on) {

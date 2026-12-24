@@ -33,12 +33,12 @@ public final class ClickPanel {
 
     // The same choice of colours for the light theme
     private static boolean day() { return MechanicalKeys.isLight(); }
-    private static int accent() { return day() ? 0xFF7E3B48 : ACCENT; }
-    private static int tile() { return day() ? 0xFFE8D9D8 : TILE; }
-    private static int tileOn() { return day() ? 0xFFDDBDC1 : TILE_ON; }
-    private static int ink() { return day() ? 0xFF4A1F29 : TEXT; }
-    private static int subInk() { return day() ? 0xFF6A2E3A : SUBTEXT; }
-    private static int track() { return day() ? 0xFFAD9595 : TRACK; }
+    private static int accent() { return day() ? 0xFFC0292F : ACCENT; }
+    private static int tile() { return day() ? 0xFFF8F8FA : TILE; }
+    private static int tileOn() { return day() ? 0xFFF4DADB : TILE_ON; }
+    private static int ink() { return day() ? 0xFF232326 : TEXT; }
+    private static int subInk() { return day() ? 0xFF55565C : SUBTEXT; }
+    private static int track() { return day() ? 0xFFC6C7CB : TRACK; }
 
     /** Taken from the keys, so the panel uses the same font as the keyboard. */
     static Typeface typeface;
