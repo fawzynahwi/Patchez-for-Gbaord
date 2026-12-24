@@ -36,6 +36,7 @@ import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -77,26 +78,34 @@ public final class MechanicalKeys {
     }
 
     /**
-     * The bottom bar holds only two keys (ABC and backspace). A row of a real keyboard holds more,
-     * so look at the closest container that has at least two keys.
+     * The bottom bar holds only two keys (ABC and backspace), far apart from each other. Look at
+     * the closest container that has at least two keys. On the symbols page "1234" and the space
+     * bar share a container too, but those two sit side by side.
      */
     private static boolean inBottomBar(View view) {
         for (Object p = view.getParent(); p instanceof ViewGroup; p = ((View) p).getParent()) {
-            int keys = countKeys((ViewGroup) p);
-            if (keys >= 2) return keys == 2;
+            List<View> keys = new ArrayList<>();
+            collectKeys((ViewGroup) p, keys);
+            if (keys.size() < 2) continue;
+            if (keys.size() > 2) return false;
+            View one = keys.get(0), two = keys.get(1);
+            int[] a = new int[2], b = new int[2];
+            one.getLocationOnScreen(a);
+            two.getLocationOnScreen(b);
+            int gap = a[0] < b[0] ? b[0] - a[0] - one.getWidth() : a[0] - b[0] - two.getWidth();
+            return gap > 2 * Math.max(one.getWidth(), two.getWidth());
         }
         return true;
     }
 
-    private static int countKeys(View v) {
-        if (v.getVisibility() != View.VISIBLE) return 0;
-        if (KEYS.containsKey(v)) return 1;
-        int keys = 0;
-        if (v instanceof ViewGroup) {
+    private static void collectKeys(View v, List<View> keys) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (KEYS.containsKey(v)) {
+            keys.add(v);
+        } else if (v instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) v;
-            for (int i = 0; i < group.getChildCount(); i++) keys += countKeys(group.getChildAt(i));
+            for (int i = 0; i < group.getChildCount(); i++) collectKeys(group.getChildAt(i), keys);
         }
-        return keys;
     }
 
     private static boolean popupsDisabled;
@@ -167,7 +176,11 @@ public final class MechanicalKeys {
 
     private static void style(View view) {
         // The bar under the emoji, GIF and sticker pages keeps Gboard's own look
-        if (inBottomBar(view)) return;
+        if (inBottomBar(view)) {
+            bottomKey = new java.lang.ref.WeakReference<>(view);
+            ensureGlow(view);
+            return;
+        }
         disableKeyPopups(view.getContext());
         blacken(view);
         blackenNavigationBar(view.getContext());
@@ -212,6 +225,13 @@ public final class MechanicalKeys {
             cap.enter = true;
         }
         cap.language = text.contains("language") || text.contains("keyboard");
+        // Other languages word the description differently: the globe is also the plain icon key
+        // in the middle of the bottom row
+        if (!cap.language && bottomRow && !atLeft && !atRight && all.isEmpty() && unit > 0
+                && kw < unit * 2f && !cap.shift && !cap.enter && !cap.search && !cap.delete
+                && !cap.mode && !cap.emoji && hasHintIcon(view, true)) {
+            cap.language = true;
+        }
         // "Next language" must not count as the action key, or search fields give it the magnifier
         if (cap.language) cap.enter = cap.search = false;
         if (cap.enter && imeAction(view.getContext()) == EditorInfo.IME_ACTION_SEARCH) cap.search = true;
@@ -295,11 +315,116 @@ public final class MechanicalKeys {
         Context context = view.getContext();
         root.getViewTreeObserver().addOnPreDrawListener(() -> {
             blackenNavigationBar(context); // Gboard recolours it when the page changes
+            glow.findGap();
             return true;
         });
     }
 
+    /** A key of the emoji page's bottom bar, to find where that bar is. */
+    private static java.lang.ref.WeakReference<View> bottomKey;
+
     private static final class Glow extends Drawable {
+        // The empty strip between the emoji bar and the area under it is closed up, so the two
+        // red parts meet. These put the layout back when the bar goes away.
+        private final List<Runnable> undo = new ArrayList<>();
+        private int gapKeyY = -1, gapHeight;
+        private boolean sampling;
+
+        void findGap() {
+            View key = bottomKey == null ? null : bottomKey.get();
+            int height = root.getHeight();
+            if (key == null || !key.isShown() || key.getHeight() == 0 || height <= 0) {
+                for (Runnable restore : undo) restore.run();
+                undo.clear();
+                gapKeyY = -1;
+                return;
+            }
+            if (!undo.isEmpty()) return; // already closed
+            int[] at = new int[2], rootAt = new int[2];
+            key.getLocationOnScreen(at);
+            root.getLocationOnScreen(rootAt);
+            int y = at[1] - rootAt[1] + key.getHeight() / 2;
+            if (y == gapKeyY && height == gapHeight) return;
+            if (y < 0 || y >= height) return;
+            gapKeyY = y;
+            gapHeight = height;
+            // Look at one column of pixels near the left edge: bar colour, something else, then
+            // (usually) the bar colour again under the gesture handle
+            sampling = true;
+            try {
+                android.graphics.Bitmap column = android.graphics.Bitmap.createBitmap(
+                        1, height, android.graphics.Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(column);
+                canvas.translate(-2, 0);
+                root.draw(canvas);
+                int bar = column.getPixel(0, y);
+                if ((bar >>> 24) == 255) {
+                    int top = y;
+                    while (top < height && same(column.getPixel(0, top), bar)) top++;
+                    int bottom = top;
+                    while (bottom < height && !same(column.getPixel(0, bottom), bar)) bottom++;
+                    float d = root.getResources().getDisplayMetrics().density;
+                    if (bottom - top > 0 && bottom - top < 80 * d) {
+                        closeGap(key, bottom - top);
+                    }
+                }
+                column.recycle();
+            } catch (Exception ignored) {
+            } finally {
+                sampling = false;
+            }
+        }
+
+        /**
+         * The strip is room that something around the bar reserves below it: bottom padding, a
+         * bottom margin or an empty view. Take away the first one found, from the bar outwards.
+         */
+        private void closeGap(View key, int gap) {
+            int slack = 3;
+            View child = key;
+            while (child != root && child.getParent() instanceof ViewGroup) {
+                ViewGroup parent = (ViewGroup) child.getParent();
+                int padding = parent.getPaddingBottom();
+                if (padding >= gap - slack) {
+                    int l = parent.getPaddingLeft(), t = parent.getPaddingTop(), r = parent.getPaddingRight();
+                    parent.setPadding(l, t, r, Math.max(0, padding - gap));
+                    undo.add(() -> parent.setPadding(l, t, r, padding));
+                    return;
+                }
+                if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    View owner = child;
+                    ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
+                    int margin = params.bottomMargin;
+                    if (margin >= gap - slack) {
+                        params.bottomMargin = Math.max(0, margin - gap);
+                        owner.setLayoutParams(params);
+                        undo.add(() -> {
+                            params.bottomMargin = margin;
+                            owner.setLayoutParams(params);
+                        });
+                        return;
+                    }
+                }
+                for (int i = 0; i < parent.getChildCount(); i++) {
+                    View spacer = parent.getChildAt(i);
+                    boolean empty = !(spacer instanceof ViewGroup) || ((ViewGroup) spacer).getChildCount() == 0;
+                    if (spacer != child && spacer.getVisibility() == View.VISIBLE && empty
+                            && Math.abs(spacer.getTop() - child.getBottom()) <= slack
+                            && Math.abs(spacer.getHeight() - gap) <= slack) {
+                        spacer.setVisibility(View.GONE);
+                        undo.add(() -> spacer.setVisibility(View.VISIBLE));
+                        return;
+                    }
+                }
+                child = parent;
+            }
+        }
+
+        private static boolean same(int a, int b) {
+            return Math.abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255))
+                    + Math.abs((a & 255) - (b & 255)) < 16 && (a >>> 24) == 255;
+        }
+
         private final View root;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -310,6 +435,7 @@ public final class MechanicalKeys {
 
         @Override
         public void draw(Canvas canvas) {
+            if (sampling) return;
             float d = root.getResources().getDisplayMetrics().density;
             int[] rootAt = new int[2], at = new int[2];
             root.getLocationOnScreen(rootAt);

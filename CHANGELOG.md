@@ -1,9 +1,3 @@
-## [1.12.1](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.12.0...v1.12.1) (2026-12-24)
-
-### 🐛 Bug Fixes
-
-* long press disabled and emoji page chnged reveresed ([f193899](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/f193899133e6492a2e708d4c08993c9bcce96a51))
-
 ## [1.9.2](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.9.1...v1.9.2) (2026-12-21)
 
 ### 🐛 Bug Fixes
