@@ -33,7 +33,7 @@ public final class ClickPanel {
 
     // The same choice of colours for the light theme
     private static boolean day() { return MechanicalKeys.isLight(); }
-    private static int accent() { return day() ? 0xFF964A59 : ACCENT; }
+    private static int accent() { return day() ? 0xFF7E3B48 : ACCENT; }
     private static int tile() { return day() ? 0xFFE8D9D8 : TILE; }
     private static int tileOn() { return day() ? 0xFFDDBDC1 : TILE_ON; }
     private static int ink() { return day() ? 0xFF4A1F29 : TEXT; }
@@ -187,8 +187,8 @@ public final class ClickPanel {
             setOrientation(VERTICAL);
             setGravity(Gravity.CENTER_HORIZONTAL);
             dial = new Dial(c);
-            addView(dial, new LayoutParams(dp(c, 112), dp(c, 112)));
-            addView(text(c, name, 15, subInk()));
+            dial.name = name;
+            addView(dial, new LayoutParams(dp(c, 120), dp(c, 120)));
         }
     }
 
@@ -295,6 +295,7 @@ public final class ClickPanel {
         Listener listener;
         private int value;
         private String shownText = "";
+        String name = "";
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         Dial(Context c) {
@@ -331,14 +332,17 @@ public final class ClickPanel {
             // Handle at the end of the filled part
             double end = Math.toRadians(START + angle);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(day() ? 0xFFF7ECEA : 0xFFE6E6EA);
+            paint.setColor(day() ? ink() : 0xFFE6E6EA);
             canvas.drawCircle(cx + radius * (float) Math.cos(end), cy + radius * (float) Math.sin(end),
                     width * 0.7f, paint);
             paint.setColor(ink());
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTextSize(dp(getContext(), 20));
             if (typeface != null) paint.setTypeface(typeface);
-            canvas.drawText(shownText, cx, cy - (paint.ascent() + paint.descent()) / 2f, paint);
+            canvas.drawText(shownText, cx, cy, paint);
+            paint.setTextSize(dp(getContext(), 13));
+            paint.setColor(subInk());
+            canvas.drawText(name, cx, cy + dp(getContext(), 19), paint);
         }
 
         @Override

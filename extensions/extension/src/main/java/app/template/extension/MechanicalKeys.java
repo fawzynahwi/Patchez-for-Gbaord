@@ -184,7 +184,7 @@ public final class MechanicalKeys {
 
     /** Colour behind the keys. */
     static int surface() {
-        return isLight() ? 0xFFCBB2B2 : 0xFF000000;
+        return isLight() ? 0xFFF8E6E3 : 0xFF000000;
     }
 
     /** Recolours everything already on screen when the device changes mode. */
@@ -378,7 +378,9 @@ public final class MechanicalKeys {
         void findGap() {
             View key = bottomKey == null ? null : bottomKey.get();
             int height = root.getHeight();
-            if (key == null || !key.isShown() || key.getHeight() == 0 || height <= 0) {
+            boolean keyboardShowing = false;
+            for (Cap cap : KEYS.values()) keyboardShowing |= cap != null && cap.view.isShown();
+            if (keyboardShowing || key == null || !key.isShown() || key.getHeight() == 0 || height <= 0) {
                 for (Runnable restore : undo) restore.run();
                 undo.clear();
                 gapKeyY = -1;
@@ -799,8 +801,8 @@ public final class MechanicalKeys {
             else if (shift || delete) icon = 0xFFFFFFFF;
             clean(view, icon);
             // The search key gets a magnifier drawn by the keycap, so Gboard's own icon is hidden
-            boolean ownIcon = search;
-            if (ownIcon != iconHidden) {
+            boolean ownIcon = search || shift || plainEnter();
+            if (ownIcon || iconHidden) {
                 iconAlpha(view, ownIcon ? 0f : 1f);
                 iconHidden = ownIcon;
             }
@@ -863,6 +865,8 @@ public final class MechanicalKeys {
                     continue;
                 }
                 if (child instanceof ImageView && SPACEBAR_LOGO_TAG.equals(child.getTag())) {
+                    if (isLight()) ((ImageView) child).setColorFilter(0xFF7E3B48);
+                    else ((ImageView) child).clearColorFilter();
                     centreOnFace((ImageView) child, sink);
                     continue;
                 }
@@ -1107,9 +1111,9 @@ public final class MechanicalKeys {
             int bodyTop, bodyBottom, rimTop, rimBottom;
             boolean day = isLight();
             if (day && accent) {
-                bodyTop = 0xFF773642; bodyBottom = 0xFF7A3844;
-                face = new int[] {0xFFB35C6E, 0xFFAC5566, 0xFFA05060, 0xFF964A59, 0xFF9A4D5D, 0xFFA45565};
-                rimTop = 0xC0D29AA5; rimBottom = 0xE0C98A97;
+                bodyTop = 0xFF642D37; bodyBottom = 0xFF662F39;
+                face = new int[] {0xFF9B4F5F, 0xFF934857, 0xFF874150, 0xFF7E3B48, 0xFF82404D, 0xFF8C4653};
+                rimTop = 0xC0BF808D; rimBottom = 0xE0B47280;
             } else if (day) {
                 bodyTop = mix(0xFFB6A9A7, 0xFFAE9A98, warm); bodyBottom = mix(0xFFAFA29E, 0xFFA69590, warm);
                 face = new int[] {0xFFF4E6E4, 0xFFE8D9D8, 0xFFDCCBCA, 0xFFD5C5C4, 0xFFDBCBCA, 0xFFE6D7D6};
@@ -1191,6 +1195,70 @@ public final class MechanicalKeys {
 
             if (shift) drawLed(canvas, top.right - 6.5f * d, top.top + 6.5f * d, p > 0.5f || shiftOn);
             if (search) drawMagnifier(canvas, top);
+            else if (shift) drawShift(canvas, top);
+            else if (plainEnter()) drawReturn(canvas, top);
+        }
+
+        /** The return key; send, go and search keep their own symbols. */
+        private boolean plainEnter() {
+            if (!enter || search) return false;
+            int action = imeAction(view.getContext());
+            return action == EditorInfo.IME_ACTION_UNSPECIFIED || action == EditorInfo.IME_ACTION_NONE;
+        }
+
+        /** A white chevron in a soft circle. */
+        private void drawShift(Canvas canvas, RectF top) {
+            float d = dp();
+            float cx = top.centerX(), cy = top.centerY() + d;
+            float r = Math.min(12.5f * d, top.height() * 0.3f);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0x55FFFFFF);
+            canvas.drawCircle(cx, cy, r, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(r * 0.24f);
+            paint.setColor(0xFFFFFFFF);
+            Path chevron = new Path();
+            chevron.moveTo(cx - r * 0.45f, cy + r * 0.2f);
+            chevron.lineTo(cx, cy - r * 0.25f);
+            chevron.lineTo(cx + r * 0.45f, cy + r * 0.2f);
+            canvas.drawPath(chevron, paint);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        /** The hooked return arrow, mirrored for right-to-left keyboards. */
+        private void drawReturn(Canvas canvas, RectF top) {
+            float d = dp();
+            float s = Math.min(12f * d, top.height() * 0.3f);
+            float cx = top.centerX(), cy = top.centerY();
+            float side = rightToLeft() ? -1f : 1f;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(2.6f * d);
+            paint.setColor(0xFFFFFFFF);
+            Path arrow = new Path();
+            arrow.moveTo(cx + side * s, cy - s * 0.65f);
+            arrow.lineTo(cx + side * s, cy + s * 0.15f);
+            arrow.lineTo(cx - side * s, cy + s * 0.15f);
+            arrow.moveTo(cx - side * s * 0.45f, cy - s * 0.4f);
+            arrow.lineTo(cx - side * s, cy + s * 0.15f);
+            arrow.lineTo(cx - side * s * 0.45f, cy + s * 0.7f);
+            canvas.drawPath(arrow, paint);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        private boolean rightToLeft() {
+            for (Cap cap : new ArrayList<>(KEYS.values())) {
+                if (cap == null || !cap.view.isShown() || cap.label == null || cap.label.length() != 1) continue;
+                byte way = Character.getDirectionality(cap.label.charAt(0));
+                if (way == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+                        || way == Character.DIRECTIONALITY_RIGHT_TO_LEFT) return true;
+            }
+            return false;
         }
 
         /** White ring with a handle, centred on the top face. */
