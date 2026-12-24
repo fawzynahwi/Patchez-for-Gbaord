@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-24T12:52:26",
-  "description": "## [1.13.3](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.13.2...v1.13.3) (2026-12-24)\n\n### 🐛 Bug Fixes\n\n* more chNges ([0141626](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/0141626325025717d4b2abe54678a5c78a02c763))",
-  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.13.3/patches-1.13.3.mpp",
+  "created_at": "2026-12-24T13:07:02",
+  "description": "## [1.13.4](https://github.com/fawzynahwi/Patchez-for-Gbaord/compare/v1.13.3...v1.13.4) (2026-12-24)\n\n### 🐛 Bug Fixes\n\n* decrease button glow ([2f9cdab](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/2f9cdabc2eff7c7709bf0f974eeb021cf3e16833))\n* more decrease button glow ([e94365f](https://github.com/fawzynahwi/Patchez-for-Gbaord/commit/e94365f7522801af8667b3b1c6889e87d99a2c9b))",
+  "download_url": "https://github.com/fawzynahwi/Patchez-for-Gbaord/releases/download/v1.13.4/patches-1.13.4.mpp",
   "signature_download_url": "",
-  "version": "1.13.3"
+  "version": "1.13.4"
 }
